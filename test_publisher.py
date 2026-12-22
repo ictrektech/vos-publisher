@@ -1,0 +1,78 @@
+import datetime as dt
+import json
+import os
+import unittest
+from unittest.mock import patch, Mock
+import publisher as p
+
+
+def token(days):
+    return dict(token='fixture', expires_at=(dt.datetime.now(p.UTC)+dt.timedelta(days=days)).isoformat())
+
+
+class Rotation(unittest.TestCase):
+    def setUp(self):
+        self.env = patch.dict(os.environ, {'WRITER':'fixture', 'STORE_PAT':json.dumps(token(45))})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        for name in ['probe','issue','save']:
+            stub = patch.object(p, name)
+            setattr(self, name, stub.start())
+            self.addCleanup(stub.stop)
+        self.issue.return_value = token(90)
+
+    def test_reuse(self):
+        p.credential()
+        self.issue.assert_not_called()
+        self.save.assert_not_called()
+
+    def test_renewal(self):
+        for days in [6, 0, -1, None]:
+            os.environ['STORE_PAT'] = json.dumps(token(days)) if days is not None else ''
+            self.assertEqual(p.credential(), self.issue.return_value)
+        self.assertEqual(self.save.call_count, 4)
+
+    def test_denied(self):
+        self.probe.side_effect = [p.Denied(), None]
+        p.credential()
+        self.save.assert_called_once_with(self.issue.return_value)
+
+    def test_outage(self):
+        self.probe.side_effect = RuntimeError()
+        with self.assertRaises(RuntimeError):
+            p.credential()
+        self.issue.assert_not_called()
+        self.save.assert_not_called()
+
+    def test_invalid_replacement(self):
+        self.probe.side_effect = [p.Denied(), p.Denied()]
+        with self.assertRaises(p.Denied):
+            p.credential()
+        self.save.assert_not_called()
+
+    def test_write_failure(self):
+        os.environ['STORE_PAT'] = ''
+        self.save.side_effect = RuntimeError()
+        with self.assertRaises(RuntimeError):
+            p.credential()
+
+    def test_release(self):
+        with patch.object(p,'package',return_value=(b'package',b'inner')), patch.object(p,'call') as http:
+            detail = {'id':p.CATALOG['V-Scheduler'], 'releases':[{'version':'1.2.3','channel':'stable'}]}
+            result = dict(app_id=detail['id'],version='1.2.3',channel='stable',status='published')
+            def reply(data):
+                r=Mock()
+                r.json.return_value={'code':0,'data':data}
+                return r
+            os.environ['VOS_APPSTORE_URL']='http://test.invalid'
+            http.side_effect=[reply(result),reply(detail),Mock(content=b'inner')]
+            p.run('publish','V-Scheduler','1.2.3')
+            self.assertEqual(http.call_args_list[0].kwargs['data'],dict(channel='stable',force='false'))
+            http.side_effect=[reply(result),reply(detail),Mock(content=b'wrong')]
+            with self.assertRaises(RuntimeError):
+                p.run('publish','V-Scheduler','1.2.3')
+
+    def test_unknown_source(self):
+        with self.assertRaises(KeyError):
+            p.run('publish','unregistered','1.2.3')
+        self.issue.assert_not_called()

@@ -1,0 +1,62 @@
+name: VOS publisher
+on:
+  schedule:
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [check, verify, renew, publish]
+        required: true
+      source:
+        type: choice
+        options: [V-Scheduler]
+        required: true
+      version:
+        description: Release version without v
+        type: string
+        default: '0.1.18'
+permissions:
+  contents: read
+concurrency:
+  group: vos-appstore
+  cancel-in-progress: false
+jobs:
+  publisher:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.RENEW_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: vos-appstore
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Run contract tests
+        run: python3 -m unittest -v
+      - name: Issue installation credential for this repository only
+        id: writer
+        if: inputs.mode != 'check'
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        with:
+          app-id: ${{ secrets.PUBLISHER_APP_ID }}
+          private-key: ${{ secrets.PUBLISHER_APP_PRIVATE_KEY }}
+          permission-environments: write
+      - name: Validate package without store credentials
+        if: inputs.mode == 'check'
+        env:
+          MODE: check
+          SOURCE: ${{ inputs.source }}
+          VERSION: ${{ inputs.version }}
+        run: python3 publisher.py
+      - name: Maintain or publish
+        if: inputs.mode != 'check'
+        env:
+          MODE: ${{ inputs.mode || 'renew' }}
+          SOURCE: ${{ inputs.source }}
+          VERSION: ${{ inputs.version }}
+          WRITER: ${{ steps.writer.outputs.token }}
+          VOS_APPSTORE_URL: ${{ secrets.VOS_APPSTORE_URL }}
+          VOS_CONSOLE_USERNAME: ${{ secrets.VOS_CONSOLE_USERNAME }}
+          VOS_CONSOLE_PASSWORD: ${{ secrets.VOS_CONSOLE_PASSWORD }}
+          STORE_PAT: ${{ secrets.STORE_PAT }}
+        run: python3 publisher.py
