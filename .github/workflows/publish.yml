@@ -2,15 +2,16 @@ name: VOS publisher
 on:
   schedule:
     - cron: '17 1 * * *'
+    - cron: '9,39 * * * *'
   workflow_dispatch:
     inputs:
       mode:
         type: choice
-        options: [check, writer-check, verify, renew, publish]
+        options: [check, writer-check, verify, renew, publish, audit, scan]
         required: true
       source:
         type: choice
-        options: [V-Scheduler]
+        options: [ComfyUI, SenseVoiceApi, V-ChatCut, V-Lens, V-Sub, V-yovoice, ViviChamber, ViviCode, WeKnora, desensitize, garm, gitea, image-studio, immich, map-tiles, mcphub, meeting, motrix-next, V-Cine, person_track, pgv, photocraft, v-YuE2, v-harness, v-knock, v-octop, v-office, vcompress-nvidia, video-instruction, V-Scheduler]
         required: true
       version:
         description: Release version without v
@@ -23,7 +24,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publisher:
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.RENEW_ENABLED == 'true')
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || (github.event.schedule == '17 1 * * *' && vars.RENEW_ENABLED == 'true') || (github.event.schedule == '9,39 * * * *' && vars.SCAN_ENABLED == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: vos-appstore
@@ -33,18 +34,29 @@ jobs:
           persist-credentials: false
       - name: Run contract tests
         run: python3 -m unittest -b -v
+      - name: Read registered releases
+        id: reader
+        if: inputs.mode == 'audit' || inputs.mode == 'scan' || github.event.schedule == '9,39 * * * *' || (inputs.source != 'V-Scheduler' && inputs.mode != 'renew' && inputs.mode != 'writer-check' && github.event_name == 'workflow_dispatch')
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        with:
+          app-id: ${{ secrets.READER_APP_ID }}
+          private-key: ${{ secrets.READER_APP_PRIVATE_KEY }}
+          owner: ictrektech
+          repositories: ComfyUI, SenseVoiceApi, V-ChatCut, V-Lens, V-Sub, V-yovoice, ViviChamber, ViviCode, WeKnora, desensitize, garm, gitea, image-studio, immich, map-tiles, mcphub, meeting, motrix-next, V-Cine, person_track, pgv, photocraft, v-YuE2, v-harness, v-knock, v-octop, v-office, vcompress-nvidia, video-instruction, V-Scheduler
+          permission-contents: read
       - name: Issue installation credential for this repository only
         id: writer
-        if: inputs.mode != 'check'
+        if: inputs.mode != 'check' && inputs.mode != 'audit'
         uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
         with:
           app-id: ${{ secrets.PUBLISHER_APP_ID }}
           private-key: ${{ secrets.PUBLISHER_APP_PRIVATE_KEY }}
           permission-environments: write
       - name: Validate package without store credentials
-        if: inputs.mode == 'check'
+        if: inputs.mode == 'check' || inputs.mode == 'audit'
         env:
-          MODE: check
+          MODE: ${{ inputs.mode }}
+          SOURCE_READER: ${{ steps.reader.outputs.token }}
           SOURCE: ${{ inputs.source }}
           VERSION: ${{ inputs.version }}
         run: python3 publisher.py
@@ -57,9 +69,10 @@ jobs:
           gh api installation/repositories --jq '.repositories[].full_name' | grep -Fx ictrektech/vos-publisher
           gh api repos/ictrektech/vos-publisher/environments/vos-appstore/secrets/public-key --silent
       - name: Maintain or publish
-        if: inputs.mode != 'check' && inputs.mode != 'writer-check'
+        if: inputs.mode != 'check' && inputs.mode != 'audit' && inputs.mode != 'writer-check'
         env:
-          MODE: ${{ inputs.mode || 'renew' }}
+          MODE: ${{ inputs.mode || (github.event.schedule == '9,39 * * * *' && 'scan') || 'renew' }}
+          SOURCE_READER: ${{ steps.reader.outputs.token }}
           SOURCE: ${{ inputs.source }}
           VERSION: ${{ inputs.version }}
           WRITER: ${{ steps.writer.outputs.token }}

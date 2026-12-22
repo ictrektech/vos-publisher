@@ -76,3 +76,27 @@ class Rotation(unittest.TestCase):
         with self.assertRaises(KeyError):
             p.run('publish','unregistered','1.2.3')
         self.issue.assert_not_called()
+
+class Requests(unittest.TestCase):
+    def setUp(self):
+        self.rel=dict(draft=False,prerelease=False,tag_name='v1.2.3',
+                      assets=[dict(name='vos-publish.json',uploader={'login':'github-actions[bot]'}),
+                              dict(name='pkg.tar',digest='sha256:digest')])
+
+    def test_draft_and_no_request(self):
+        self.assertIsNone(p.requested('V-Scheduler',dict(self.rel, draft=True)))
+        self.assertIsNone(p.requested('V-Scheduler',dict(self.rel, assets=[])))
+
+    def test_request_matches_package(self):
+        ticket=dict(repository='ictrektech/V-Scheduler',tag='v1.2.3',
+                    digest='sha256:digest',app_id='com.ictrek.v-scheduler')
+        with patch.object(p,'asset_bytes',return_value=json.dumps(ticket)):
+            self.assertEqual(p.requested('V-Scheduler',self.rel),('1.2.3','sha256:digest'))
+            self.rel['assets'][1]['digest']='changed'
+            with self.assertRaises(RuntimeError):
+                p.requested('V-Scheduler',self.rel)
+
+    def test_other_uploader(self):
+        self.rel['assets'][0]['uploader']['login']='other'
+        with self.assertRaises(RuntimeError):
+            p.requested('V-Scheduler',self.rel)

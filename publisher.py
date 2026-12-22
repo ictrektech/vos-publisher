@@ -10,12 +10,13 @@ import sys
 import tarfile
 from urllib.parse import urlsplit
 
+from pathlib import Path
 import requests
 import yaml
 
 CONSOLE = 'https://console.ictrek.com/api'
 APPS = '/api/v1/repositories/apps-prod/appstore/apps'
-CATALOG = {'V-Scheduler': 'com.ictrek.v-scheduler'}
+CATALOG = json.loads(Path(__file__).with_name('sources.json').read_text())
 RENEW = dt.timedelta(days=7)
 UTC = dt.timezone.utc
 
@@ -115,25 +116,35 @@ def regular(tar, name, limit):
     return tar.extractfile(hits[0]).read()
 
 
-def package(repo, version):
-    app = CATALOG[repo]
-    require(re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?', version),
-            'Invalid version')
-    base = 'https://api.github.com/repos/ictrektech/' + repo + '/releases'
-    headers = {}
-    if os.getenv('SOURCE_READER'):
-        headers['Authorization'] = 'Bearer ' + os.environ['SOURCE_READER']
-    rel = call('GET', base + '/tags/v' + version, headers=headers).json()
-    require(rel['tag_name'] == 'v' + version and not rel['draft'] and not rel['prerelease'],
-            'Expected a published stable release')
-    asset, = [x for x in rel['assets'] if x['name'].endswith('.tar')]
-    require(0 < asset['size'] <= 64 * 1024 * 1024, 'Unexpected pull package size')
-    r = requests.get(base + '/assets/' + str(int(asset['id'])), timeout=120,
-                     headers={**headers, 'Accept': 'application/octet-stream'})
+def github():
+    key = os.environ.get('SOURCE_READER')
+    return {'Authorization': 'Bearer ' + key} if key else {}
+
+
+def asset_bytes(repo, asset, limit):
+    require(0 < asset['size'] <= limit, 'Unexpected release asset size')
+    path = f'https://api.github.com/repos/ictrektech/{repo}/releases/assets/'
+    r = requests.get(path + str(int(asset['id'])), timeout=120,
+                     headers={**github(), 'Accept': 'application/octet-stream'})
     body = r.content
     require(r.status_code == 200 and len(body) == asset['size']
             and 'sha256:' + hashlib.sha256(body).hexdigest() == asset['digest'],
             'GitHub digest mismatch')
+    return body
+
+
+def package(repo, version, expected=None):
+    app = CATALOG[repo]
+    require(re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?', version),
+            'Invalid version')
+    base = 'https://api.github.com/repos/ictrektech/' + repo + '/releases'
+    rel = call('GET', base + '/tags/v' + version, headers=github()).json()
+    require(rel['tag_name'] == 'v' + version and not rel['draft'] and not rel['prerelease'],
+            'Expected a published stable release')
+    asset, = [x for x in rel['assets'] if x['name'].endswith('.tar')]
+    if expected is not None:
+        require(asset['digest'] == expected, 'Source package changed after request')
+    body = asset_bytes(repo, asset, 64 * 1024 * 1024)
     with tarfile.open(fileobj=io.BytesIO(body), mode='r:') as tar:
         require(len(tar.getmembers()) == 1, 'Unexpected outer archive')
         inner = regular(tar, 'app.tar.gz', len(body))
@@ -153,15 +164,78 @@ def verify(item, app, version, inner):
     print('Verified stable release and downloaded bytes', app, version)
 
 
-def run(mode, repo, version):
+def requested(repo, rel):
+    markers = [a for a in rel['assets'] if a['name']=='vos-publish.json']
+    if not markers or rel['draft'] or rel['prerelease']:
+        return None
+    marker, = markers
+    require(marker['uploader']['login']=='github-actions[bot]', 'Untrusted request')
+    package_asset, = [a for a in rel['assets'] if a['name'].endswith('.tar')]
+    tag = rel['tag_name']
+    require(re.fullmatch(r'v[0-9]+[.][0-9]+[.][0-9]+(?:-[a-zA-Z0-9.-]+)?', tag),
+            'Invalid request version')
+    ticket = json.loads(asset_bytes(repo, marker, 4096))
+    require(ticket == dict(repository='ictrektech/'+repo, tag=tag, app_id=CATALOG[repo],
+                           digest=package_asset['digest']), 'Invalid source request')
+    return tag[1:], ticket['digest']
+
+
+def pending(repo, item):
+    path = f'https://api.github.com/repos/ictrektech/{repo}/releases?per_page=30'
+    releases = call('GET', path, headers=github()).json()
+    for rel in sorted(releases, key=lambda x:x['published_at'] or ''):
+        if rel['draft'] or not any(a['name']=='vos-publish.json' for a in rel['assets']):
+            continue
+        stamp = max(a['created_at'] for a in rel['assets'] if a['name']=='vos-publish.json')
+        if dt.datetime.fromisoformat(stamp.replace('Z','+00:00')) < dt.datetime.now(UTC)-dt.timedelta(days=2):
+            continue
+        match = requested(repo, rel)
+        if not match:
+            continue
+        version, digest = match
+        url = origin()+APPS+'/'+CATALOG[repo]+'/'+version
+        reply = call('GET',url,headers=auth(item)).json()
+        if reply['code'] == 20407:
+            run('publish',repo,version,item,digest)
+        else:
+            require(reply['code']==0 and reply['data']['id']==CATALOG[repo] and
+                    any(x['version']==version and x['channel']=='stable'
+                        for x in reply['data']['releases']), 'Unexpected release state')
+            print('Already stable', repo, version)
+
+
+def run(mode, repo, version, item=None, expected=None):
+    if mode == 'scan':
+        item = credential()
+        failed = []
+        for name in CATALOG:
+            try:
+                pending(name, item)
+            except Exception as exc:
+                print('Source failed', name, type(exc).__name__)
+                failed.append(name)
+        require(not failed, 'Check failed sources: '+','.join(failed))
+        return
+    if mode == 'audit':
+        failed = []
+        for name in CATALOG:
+            try:
+                rel = call('GET',f'https://api.github.com/repos/ictrektech/{name}/releases/latest',
+                           headers=github()).json()
+                package(name,rel['tag_name'][1:])
+            except Exception as exc:
+                print('Asset check failed', name, type(exc).__name__)
+                failed.append(name)
+        require(not failed, 'Check failed assets: '+','.join(failed))
+        return
     if mode == 'renew':
         credential()
         return
     require(mode in ('check', 'verify', 'publish'), 'Unknown operation')
-    body, inner = package(repo, version)
+    body, inner = package(repo, version, expected)
     if mode == 'check':
         return
-    item = credential()
+    item = item or credential()
     app = CATALOG[repo]
     if mode == 'publish':
         result = data(call('POST', origin() + APPS, headers=auth(item),
