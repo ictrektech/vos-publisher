@@ -6,7 +6,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [check, verify, renew, publish]
+        options: [check, writer-check, verify, renew, publish]
         required: true
       source:
         type: choice
@@ -32,7 +32,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Run contract tests
-        run: python3 -m unittest -v
+        run: python3 -m unittest -b -v
       - name: Issue installation credential for this repository only
         id: writer
         if: inputs.mode != 'check'
@@ -48,8 +48,16 @@ jobs:
           SOURCE: ${{ inputs.source }}
           VERSION: ${{ inputs.version }}
         run: python3 publisher.py
+      - name: Verify installation and environment access
+        if: inputs.mode == 'writer-check'
+        env:
+          GH_TOKEN: ${{ steps.writer.outputs.token }}
+        run: |
+          set -eu
+          gh api installation/repositories --jq '.repositories[].full_name' | grep -Fx ictrektech/vos-publisher
+          gh api repos/ictrektech/vos-publisher/environments/vos-appstore/secrets/public-key --silent
       - name: Maintain or publish
-        if: inputs.mode != 'check'
+        if: inputs.mode != 'check' && inputs.mode != 'writer-check'
         env:
           MODE: ${{ inputs.mode || 'renew' }}
           SOURCE: ${{ inputs.source }}
