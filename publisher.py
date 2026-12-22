@@ -150,9 +150,16 @@ def package(repo, version, expected=None):
         inner = regular(tar, 'app.tar.gz', len(body))
     with tarfile.open(fileobj=io.BytesIO(inner), mode='r:gz') as tar:
         manifest = yaml.safe_load(regular(tar, 'manifest.yml', 1024 * 1024))
-    require(manifest['id'] == app and str(manifest['version']) == version, 'Wrong package')
+    actual = str(manifest['version'])
+    require(manifest['id'] == app and valid_version(repo, version, actual, asset['name']), 'Wrong package')
     print('Verified GitHub asset', repo, version, asset['digest'])
-    return body, inner
+    return body, inner, actual
+
+
+def valid_version(repo, version, actual, filename):
+    return actual == version or (repo in ('immich','map-tiles')
+        and re.fullmatch(re.escape(version)+r'-[0-9]{8}[.][0-9]+[.][a-f0-9]{7,40}', actual)
+        and filename.endswith(('_'+actual+'.tar','_'+actual+'_pull.tar')))
 
 
 def verify(item, app, version, inner):
@@ -193,10 +200,13 @@ def pending(repo, item):
         if not match:
             continue
         version, digest = match
+        tag_version = version
+        if repo in ('immich','map-tiles'):
+            version = package(repo, version, digest)[2]
         url = origin()+APPS+'/'+CATALOG[repo]+'/'+version
         reply = call('GET',url,headers=auth(item)).json()
         if reply['code'] == 20407:
-            run('publish',repo,version,item,digest)
+            run('publish',repo,tag_version,item,digest)
         else:
             require(reply['code']==0 and reply['data']['id']==CATALOG[repo] and
                     any(x['version']==version and x['channel']=='stable'
@@ -232,7 +242,7 @@ def run(mode, repo, version, item=None, expected=None):
         credential()
         return
     require(mode in ('check', 'verify', 'publish'), 'Unknown operation')
-    body, inner = package(repo, version, expected)
+    body, inner, version = package(repo, version, expected)
     if mode == 'check':
         return
     item = item or credential()
@@ -248,6 +258,9 @@ def run(mode, repo, version, item=None, expected=None):
 
 if __name__ == '__main__':
     try:
+        if os.environ.get('DISCOVER') == 'true':
+            from discover import extend
+            extend(CATALOG)
         run(os.environ['MODE'], os.environ.get('SOURCE', ''), os.environ.get('VERSION', ''))
     except Exception as exc:
         # Do not print URLs, headers, API response bodies or credential-bearing exceptions.

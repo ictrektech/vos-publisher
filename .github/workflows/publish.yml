@@ -10,9 +10,8 @@ on:
         options: [check, writer-check, verify, renew, publish, audit, scan]
         required: true
       source:
-        type: choice
-        options: [ComfyUI, SenseVoiceApi, V-ChatCut, V-Lens, V-Sub, V-yovoice, ViviChamber, ViviCode, WeKnora, desensitize, garm, gitea, image-studio, immich, map-tiles, mcphub, meeting, motrix-next, V-Cine, person_track, pgv, photocraft, v-YuE2, v-harness, v-knock, v-octop, v-office, vcompress-nvidia, video-instruction, V-Scheduler]
-        required: true
+        type: string
+        default: V-Scheduler
       version:
         description: Release version without v
         type: string
@@ -34,15 +33,30 @@ jobs:
           persist-credentials: false
       - name: Run contract tests
         run: python3 -m unittest -b -v
-      - name: Read registered releases
-        id: reader
-        if: inputs.mode == 'audit' || inputs.mode == 'scan' || github.event.schedule == '9,39 * * * *' || (inputs.source != 'V-Scheduler' && inputs.mode != 'renew' && inputs.mode != 'writer-check' && github.event_name == 'workflow_dispatch')
+      - name: Read VAI main
+        id: vai
+        if: inputs.mode != 'renew' && inputs.mode != 'writer-check' && github.event.schedule != '17 1 * * *'
         uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
         with:
           app-id: ${{ secrets.READER_APP_ID }}
           private-key: ${{ secrets.READER_APP_PRIVATE_KEY }}
           owner: ictrektech
-          repositories: ComfyUI, SenseVoiceApi, V-ChatCut, V-Lens, V-Sub, V-yovoice, ViviChamber, ViviCode, WeKnora, desensitize, garm, gitea, image-studio, immich, map-tiles, mcphub, meeting, motrix-next, V-Cine, person_track, pgv, photocraft, v-YuE2, v-harness, v-knock, v-octop, v-office, vcompress-nvidia, video-instruction, V-Scheduler
+          repositories: vai
+          permission-contents: read
+      - id: sources
+        if: steps.vai.outcome == 'success'
+        env:
+          SOURCE_READER: ${{ steps.vai.outputs.token }}
+        run: python3 discover.py
+      - name: Read registered releases
+        id: reader
+        if: steps.sources.outcome == 'success' && steps.sources.outputs.repositories != ''
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        with:
+          app-id: ${{ secrets.READER_APP_ID }}
+          private-key: ${{ secrets.READER_APP_PRIVATE_KEY }}
+          owner: ictrektech
+          repositories: ${{ steps.sources.outputs.repositories }}
           permission-contents: read
       - name: Issue installation credential for this repository only
         id: writer
@@ -56,6 +70,7 @@ jobs:
         if: inputs.mode == 'check' || inputs.mode == 'audit'
         env:
           MODE: ${{ inputs.mode }}
+          DISCOVER: ${{ steps.reader.outcome == 'success' }}
           SOURCE_READER: ${{ steps.reader.outputs.token }}
           SOURCE: ${{ inputs.source }}
           VERSION: ${{ inputs.version }}
@@ -72,6 +87,7 @@ jobs:
         if: inputs.mode != 'check' && inputs.mode != 'audit' && inputs.mode != 'writer-check'
         env:
           MODE: ${{ inputs.mode || (github.event.schedule == '9,39 * * * *' && 'scan') || 'renew' }}
+          DISCOVER: ${{ steps.reader.outcome == 'success' }}
           SOURCE_READER: ${{ steps.reader.outputs.token }}
           SOURCE: ${{ inputs.source }}
           VERSION: ${{ inputs.version }}

@@ -57,7 +57,7 @@ class Rotation(unittest.TestCase):
             p.credential()
 
     def test_release(self):
-        with patch.object(p,'package',return_value=(b'package',b'inner')), patch.object(p,'call') as http:
+        with patch.object(p,'package',return_value=(b'package',b'inner','1.2.3')), patch.object(p,'call') as http:
             detail = {'id':p.CATALOG['V-Scheduler'], 'releases':[{'version':'1.2.3','channel':'stable'}]}
             result = dict(app_id=detail['id'],version='1.2.3',channel='stable',status='published')
             def reply(data):
@@ -100,3 +100,11 @@ class Requests(unittest.TestCase):
         self.rel['assets'][0]['uploader']['login']='other'
         with self.assertRaises(RuntimeError):
             p.requested('V-Scheduler',self.rel)
+
+    def test_suffix(self):
+        actual = '2.9.7-20261203.11.0bb19fb36'
+        name = 'ai-album_'+actual+'.tar'
+        self.assertTrue(p.valid_version('immich','2.9.7',actual,name))
+        self.assertFalse(p.valid_version('immich','2.9.8',actual,name))
+        self.assertFalse(p.valid_version('immich','2.9.7',actual,'other.tar'))
+        self.assertFalse(p.valid_version('pgv','2.9.7',actual,name))
