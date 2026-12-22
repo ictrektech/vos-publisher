@@ -108,3 +108,8 @@ class Requests(unittest.TestCase):
         self.assertFalse(p.valid_version('immich','2.9.8',actual,name))
         self.assertFalse(p.valid_version('immich','2.9.7',actual,'other.tar'))
         self.assertFalse(p.valid_version('pgv','2.9.7',actual,name))
+
+    def test_retire_requires_explicit_manual_confirmation(self):
+        for repo in ('V-Scheduler','v-octop'):
+            with self.assertRaises(RuntimeError):
+                p.run('retire',repo,'1.2.3')

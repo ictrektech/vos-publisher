@@ -241,7 +241,11 @@ def run(mode, repo, version, item=None, expected=None):
     if mode == 'renew':
         credential()
         return
-    require(mode in ('check', 'verify', 'publish'), 'Unknown operation')
+    require(mode in ('check', 'verify', 'publish', 'retire'), 'Unknown operation')
+    if mode == 'retire':
+        require(repo == 'v-octop' and os.environ.get('CONFIRM_RETIRE') == 'com.ictrek.v-agent'
+                and os.environ.get('GITHUB_EVENT_NAME') == 'workflow_dispatch',
+                'Manual confirmation and v-octop acceptance required')
     body, inner, version = package(repo, version, expected)
     if mode == 'check':
         return
@@ -254,6 +258,12 @@ def run(mode, repo, version, item=None, expected=None):
         require((result['app_id'], result['version'], result['channel'], result['status'])
                 == (app, version, 'stable', 'published'), 'Unexpected upload response')
     verify(item, app, version, inner)
+    if mode == 'retire':
+        legacy = origin() + APPS + '/com.ictrek.v-agent'
+        require(call('DELETE', legacy+'?all=true', headers=auth(item)).json()['code'] in (0,20407),
+                'Legacy retirement failed')
+        require(call('GET', legacy, headers=auth(item)).json()['code']==20407,
+                'Legacy entry still present')
 
 
 if __name__ == '__main__':

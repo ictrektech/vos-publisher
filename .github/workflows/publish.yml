@@ -7,8 +7,11 @@ on:
     inputs:
       mode:
         type: choice
-        options: [check, writer-check, verify, renew, publish, audit, scan]
+        options: [check, writer-check, verify, renew, publish, audit, scan, retire]
         required: true
+      confirm_retire:
+        description: Only after v-octop device acceptance, confirm legacy ID for retire
+        type: string
       source:
         type: string
         default: V-Scheduler
@@ -91,6 +94,7 @@ jobs:
           SOURCE_READER: ${{ steps.reader.outputs.token }}
           SOURCE: ${{ inputs.source }}
           VERSION: ${{ inputs.version }}
+          CONFIRM_RETIRE: ${{ inputs.confirm_retire }}
           WRITER: ${{ steps.writer.outputs.token }}
           VOS_APPSTORE_URL: ${{ secrets.VOS_APPSTORE_URL }}
           VOS_CONSOLE_USERNAME: ${{ secrets.VOS_CONSOLE_USERNAME }}
