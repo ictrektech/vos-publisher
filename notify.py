@@ -64,15 +64,11 @@ def message(env):
         detail = path.read_text().strip() if path.exists() else ''
         success = Path(env.get('SUCCESS_FILE', ''))
         published = success.read_text().strip() if success.is_file() else ''
-        if not detail and env.get('PUBLISH_RESULT') == 'success':
+        if not detail:
             if not published:
                 return ''
             return ('【VOS 上架成功】\n' + published + '\nhttps://github.com/ictrektech/vos-publisher/actions/runs/'
                     + env['GITHUB_RUN_ID'])
-        if not detail:
-            target = '全局扫描 · 尚未取得版本' if env['MODE'] == 'scan' else (
-                label(env.get('SOURCE')) + ' · ' + label(env.get('VERSION')))
-            detail = target + '\n工作流步骤失败：' + env['FAILED_STEP']
         if published:
             detail += '\n【已成功上架】\n' + published
         title = '【VOS 上架失败】'

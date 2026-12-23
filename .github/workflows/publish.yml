@@ -109,19 +109,10 @@ jobs:
       - name: Report VOS publication results in Feishu
         if: >-
           ${{ (success() && startsWith(inputs.mode, 'alert-')) ||
-              (!cancelled() && vars.ALERT_ENABLED == 'true' && (inputs.mode == 'publish' || inputs.mode == 'scan' ||
+              (!cancelled() && vars.ALERT_ENABLED == 'true' && (inputs.mode == 'scan' ||
                github.event.schedule == '9,39 * * * *')) }}
         env:
-          PUBLISH_RESULT: ${{ steps.publish.outcome }}
           MODE: ${{ inputs.mode || 'scan' }}
-          SOURCE: ${{ inputs.source }}
-          VERSION: ${{ inputs.version }}
-          FAILED_STEP: >-
-            ${{ steps.contracts.outcome == 'failure' && '发布器自检' ||
-                steps.vai.outcome == 'failure' && 'VAI 读取授权' ||
-                steps.sources.outcome == 'failure' && '应用发现' ||
-                steps.reader.outcome == 'failure' && '仓库读取授权' ||
-                steps.writer.outcome == 'failure' && '环境写入授权' || '发布器启动或执行' }}
           SUCCESS_FILE: ${{ runner.temp }}/publication-success.txt
           FAILURE_FILE: ${{ runner.temp }}/publication-errors.txt
           ALERT_APP_ID: ${{ secrets.FEISHU_APP_ID }}

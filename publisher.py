@@ -189,8 +189,16 @@ def requested(repo, rel):
     return tag[1:], ticket['digest']
 
 
+def new_build(rel):
+    # A newly attached request on an old release is not a new build.
+    cutoff = '2026-12-23T14:29:04Z'
+    return (str(rel.get('published_at') or '') > cutoff and
+            any(a['name'].endswith('.tar') and a.get('created_at', '') > cutoff
+                for a in rel['assets']))
+
+
 def pending(repo, item, context):
-    context.update(version='', stage='读取 GitHub Release')
+    context.update(version='', stage='读取 GitHub Release', notify=False)
     path = f'https://api.github.com/repos/ictrektech/{repo}/releases?per_page=30'
     releases = call('GET', path, headers=github()).json()
     for rel in sorted(releases, key=lambda x:x['published_at'] or ''):
@@ -199,7 +207,7 @@ def pending(repo, item, context):
         stamp = max(a['created_at'] for a in rel['assets'] if a['name']=='vos-publish.json')
         if dt.datetime.fromisoformat(stamp.replace('Z','+00:00')) < dt.datetime.now(UTC)-dt.timedelta(days=2):
             continue
-        context.update(version=rel['tag_name'].removeprefix('v'), stage='校验上架请求')
+        context.update(notify=new_build(rel), version=rel['tag_name'].removeprefix('v'), stage='校验上架请求')
         match = requested(repo, rel)
         if not match:
             continue
@@ -231,7 +239,10 @@ def run(mode, repo, version, item=None, expected=None, context=None):
             try:
                 pending(name, item, context)
             except Exception as exc:
-                report(name, context['version'], context['stage'], exc)
+                if context.get('notify'):
+                    report(name, context['version'], context['stage'], exc)
+                else:
+                    print('Scan failed', name, context['stage'], reason(exc))
                 failed.append(name)
         require(not failed, 'Check failed sources: '+','.join(failed))
         return
@@ -271,7 +282,7 @@ def run(mode, repo, version, item=None, expected=None, context=None):
                 == (app, version, 'stable', 'published'), 'Unexpected upload response')
     context.update(stage='核对 stable 记录和回下载内容')
     verify(item, app, version, inner)
-    if mode == 'publish' and os.getenv('SUCCESS_FILE'):
+    if mode == 'publish' and context.get('notify') and os.getenv('SUCCESS_FILE'):
         with open(os.environ['SUCCESS_FILE'], 'a', encoding='utf-8') as output:
             output.write(f'{repo} · {version} · stable 回下载验证通过\n')
     if mode == 'retire':
@@ -293,8 +304,5 @@ if __name__ == '__main__':
             extend(CATALOG)
         run(mode, repo, version, context=context)
     except Exception as exc:
-        if mode == 'publish':
-            report(repo, context.get('version', version), context['stage'], exc)
-        elif mode == 'scan' and 'version' not in context:
-            report('vos-publisher', '', context['stage'], exc)
+        # Only a newly built release discovered by the scan can generate a group report.
         sys.exit(reason(exc))

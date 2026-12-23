@@ -10,7 +10,7 @@ import publisher
 
 class Notifications(unittest.TestCase):
     def test_scan_keeps_failed_release_and_store_code(self):
-        rel = dict(tag_name='v2.1.0', published_at='2026', draft=False, assets=[dict(name='vos-publish.json',
+        rel = dict(tag_name='v2.1.0', published_at='2026-12-24T00:00:00Z', draft=False, assets=[dict(name='app.tar', created_at='2026-12-24T00:00:00Z'), dict(name='vos-publish.json',
                    created_at=publisher.dt.datetime.now(publisher.UTC).isoformat())])
         replies = [Mock(), Mock(), Mock()]
         for response, result in zip(replies, [[rel], {'code': 20407}, {'code': 20807}]):
@@ -53,7 +53,7 @@ class Notifications(unittest.TestCase):
         with patch.object(Path,'exists',return_value=False):
             msg = notify.message(dict(MODE='scan', FAILURE_FILE='unused', FAILED_STEP='应用发现',
                                       GITHUB_RUN_ID='123', SOURCE='V-Scheduler'))
-            self.assertIn('应用发现', msg)
+            self.assertEqual(msg, '')
             self.assertNotIn('V-Scheduler', msg)
 
     @patch('notify.requests.post')
@@ -78,3 +78,11 @@ class Notifications(unittest.TestCase):
             message = notify.message(env)
             self.assertIn('20807', message)
             self.assertIn('demo · 1.2.3', message)
+
+    def test_new_request_for_historical_build_is_silent(self):
+        rel = dict(published_at='2026-12-24T00:00:00Z', assets=[
+            dict(name='app.tar', created_at='2026-12-20T01:00:00Z'),
+            dict(name='vos-publish.json', created_at='2026-12-24T01:00:00Z')])
+        self.assertFalse(publisher.new_build(rel))
+        rel['assets'][0]['created_at'] = '2026-12-24T00:00:00Z'
+        self.assertTrue(publisher.new_build(rel))
