@@ -81,7 +81,7 @@ def send(env):
         return result
 
     token = post('auth/v3/tenant_access_token/internal', json={
-        'app_id': env['ALERT_APP_ID'], 'app_secret': env['ALERT_APP_SECRET']})['tenant_access_token']
+        'app_id': env['ALERT_APP_ID'].strip(), 'app_secret': env['ALERT_APP_SECRET'].strip()})['tenant_access_token']
     if env['MODE'] == 'alert-check':
         response = requests.get('https://open.feishu.cn/open-apis/application/v6/scopes',
                                 headers={'Authorization': 'Bearer ' + token},
@@ -91,7 +91,7 @@ def send(env):
         print('Bot messaging permission:', bool(granted & {'im:message:send_as_bot', 'im:message'}))
         print('Contact ID lookup permission:', 'contact:user.id:readonly' in granted)
         return
-    receiver = env['ALERT_RECEIVER']
+    receiver = env['ALERT_RECEIVER'].strip()
     if not receiver:
         raise PublishError('Configure ALERT_RECEIVER before testing')
     result = post('im/v1/messages', headers={'Authorization': 'Bearer ' + token},
