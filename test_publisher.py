@@ -7,7 +7,7 @@ import publisher as p
 
 
 def token(days):
-    return dict(token='fixture', expires_at=(dt.datetime.now(p.UTC)+dt.timedelta(days=days)).isoformat())
+    return dict(token='fixture', permissions=['asset:content:manage'], expires_at=(dt.datetime.now(p.UTC)+dt.timedelta(days=days)).isoformat())
 
 
 class Rotation(unittest.TestCase):
@@ -25,6 +25,17 @@ class Rotation(unittest.TestCase):
         p.credential()
         self.issue.assert_not_called()
         self.save.assert_not_called()
+
+    def test_migrate_old_secret_even_if_reads_succeed(self):
+        for permissions in (None, [], ['asset:repository:create']):
+            old = token(45)
+            if permissions is None:
+                del old['permissions']
+            else:
+                old['permissions'] = permissions
+            os.environ['STORE_PAT'] = json.dumps(old)
+            p.credential()
+        self.assertEqual(self.save.call_count, 3)
 
     def test_renewal(self):
         for days in [6, 0, -1, None]:
@@ -76,6 +87,23 @@ class Rotation(unittest.TestCase):
         with self.assertRaises(KeyError):
             p.run('publish','unregistered','1.2.3')
         self.issue.assert_not_called()
+
+class Issuance(unittest.TestCase):
+    def test_only_content_management(self):
+        env = dict(VOS_CONSOLE_USERNAME='test', VOS_CONSOLE_PASSWORD='fixture', GITHUB_RUN_ID='1')
+        with patch.dict(os.environ, env), patch.object(p,'call') as http, patch.object(p,'data') as data:
+            for permissions in ([], ['asset:content:manage']):
+                item = dict(token(90), token='vct_fixture', permissions=permissions)
+                data.side_effect = [{'token':'fixture'}, item]
+                if permissions:
+                    self.assertEqual(p.issue(), item)
+                else:
+                    with self.assertRaises(RuntimeError):
+                        p.issue()
+                self.assertEqual(http.call_args_list[-2].kwargs['json']['permissions'],
+                                 ['asset:content:manage'])
+                self.assertTrue(http.call_args.args[1].endswith('/auth/logout'))
+
 
 class Requests(unittest.TestCase):
     def setUp(self):

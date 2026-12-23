@@ -17,6 +17,7 @@ import yaml
 CONSOLE = 'https://console.ictrek.com/api'
 APPS = '/api/v1/repositories/apps-prod/appstore/apps'
 CATALOG = json.loads(Path(__file__).with_name('sources.json').read_text())
+PUBLISH_PERMISSION = 'asset:content:manage'
 RENEW = dt.timedelta(days=7)
 UTC = dt.timezone.utc
 
@@ -64,10 +65,12 @@ def issue():
     headers = {'Authorization': 'Bearer ' + jwt}
     try:
         item = data(call('POST', CONSOLE + '/tokens', headers=headers, json={
-            'name': 'vos-publisher-' + os.environ['GITHUB_RUN_ID'], 'permissions': []}))
+            'name': 'vos-publisher-' + os.environ['GITHUB_RUN_ID'], 'permissions': [PUBLISH_PERMISSION]}))
+        require(item.get('permissions') == [PUBLISH_PERMISSION],
+                'Console did not grant the requested asset content permission')
         require(item['token'].startswith('vct_') and expiry(item) > dt.datetime.now(UTC) + RENEW,
                 'Check Console PAT lifetime policy')
-        return {k: item[k] for k in ('token', 'expires_at')}
+        return {k: item[k] for k in ('token', 'expires_at', 'permissions')}
     finally:
         call('POST', CONSOLE + '/auth/logout', headers=headers)
 
@@ -94,7 +97,8 @@ def save(item):
 
 def credential():
     current = json.loads(os.environ.get('STORE_PAT') or 'null')
-    if current and expiry(current) > dt.datetime.now(UTC) + RENEW:
+    if (current and current.get('permissions') == [PUBLISH_PERMISSION]
+            and expiry(current) > dt.datetime.now(UTC) + RENEW):
         try:
             probe(current)
             print('Using stored PAT')
