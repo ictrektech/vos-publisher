@@ -271,6 +271,9 @@ def run(mode, repo, version, item=None, expected=None, context=None):
                 == (app, version, 'stable', 'published'), 'Unexpected upload response')
     context.update(stage='核对 stable 记录和回下载内容')
     verify(item, app, version, inner)
+    if mode == 'publish' and os.getenv('SUCCESS_FILE'):
+        with open(os.environ['SUCCESS_FILE'], 'a', encoding='utf-8') as output:
+            output.write(f'{repo} · {version} · stable 回下载验证通过\n')
     if mode == 'retire':
         legacy = origin() + APPS + '/com.ictrek.v-agent'
         require(call('DELETE', legacy+'?all=true', headers=auth(item)).json()['code'] in (0,20407),

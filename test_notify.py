@@ -55,3 +55,26 @@ class Notifications(unittest.TestCase):
                                       GITHUB_RUN_ID='123', SOURCE='V-Scheduler'))
             self.assertIn('应用发现', msg)
             self.assertNotIn('V-Scheduler', msg)
+
+    @patch('notify.requests.post')
+    def test_group_and_idle_scan(self, post):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            summary = Path(folder) / 'verified'
+            env = dict(MODE='scan', GITHUB_RUN_ID='123', GITHUB_RUN_ATTEMPT='1',
+                       ALERT_APP_ID='fixture', ALERT_APP_SECRET='fixture', ALERT_RECEIVER='oc_group',
+                       SUCCESS_FILE=str(summary), FAILURE_FILE=str(Path(folder) / 'errors'), PUBLISH_RESULT='success')
+            notify.send(env)
+            post.assert_not_called()
+            summary.write_text('demo · 1.2.3')
+            post.return_value.status_code = 200
+            post.return_value.json.side_effect = [{'code':0,'tenant_access_token':'fixture'},
+                                                   {'code':0,'data':{'message_id':'ok'}}]
+            notify.send(env)
+            self.assertEqual(post.call_args.kwargs['params']['receive_id_type'], 'chat_id')
+            self.assertIn('上架成功', post.call_args.kwargs['json']['content'])
+            Path(env['FAILURE_FILE']).write_text('other · 20807')
+            env['PUBLISH_RESULT'] = 'failure'
+            message = notify.message(env)
+            self.assertIn('20807', message)
+            self.assertIn('demo · 1.2.3', message)

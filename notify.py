@@ -62,10 +62,19 @@ def message(env):
     else:
         path = Path(env['FAILURE_FILE'])
         detail = path.read_text().strip() if path.exists() else ''
+        success = Path(env.get('SUCCESS_FILE', ''))
+        published = success.read_text().strip() if success.is_file() else ''
+        if not detail and env.get('PUBLISH_RESULT') == 'success':
+            if not published:
+                return ''
+            return ('【VOS 上架成功】\n' + published + '\nhttps://github.com/ictrektech/vos-publisher/actions/runs/'
+                    + env['GITHUB_RUN_ID'])
         if not detail:
             target = '全局扫描 · 尚未取得版本' if env['MODE'] == 'scan' else (
                 label(env.get('SOURCE')) + ' · ' + label(env.get('VERSION')))
             detail = target + '\n工作流步骤失败：' + env['FAILED_STEP']
+        if published:
+            detail += '\n【已成功上架】\n' + published
         title = '【VOS 上架失败】'
     link = 'https://github.com/ictrektech/vos-publisher/actions/runs/' + env['GITHUB_RUN_ID']
     return f'{title}\n{detail}\n{link}'
@@ -80,6 +89,10 @@ def send(env):
             raise PublishError(f"Feishu HTTP {response.status_code}, code {int(result.get('code', -1))}")
         return result
 
+    text = message(env) if env['MODE'] != 'alert-check' else ''
+    if not text and env['MODE'] != 'alert-check':
+        print('No new publications')
+        return
     token = post('auth/v3/tenant_access_token/internal', json={
         'app_id': env['ALERT_APP_ID'].strip(), 'app_secret': env['ALERT_APP_SECRET'].strip()})['tenant_access_token']
     if env['MODE'] == 'alert-check':
@@ -95,9 +108,9 @@ def send(env):
     if not receiver:
         raise PublishError('Configure ALERT_RECEIVER before testing')
     result = post('im/v1/messages', headers={'Authorization': 'Bearer ' + token},
-                  params={'receive_id_type': 'email' if '@' in receiver else 'open_id'},
+                  params={'receive_id_type': 'chat_id' if receiver.startswith('oc_') else ('email' if '@' in receiver else 'open_id')},
                   json={'receive_id': receiver, 'msg_type': 'text',
-                        'content': json.dumps({'text': message(env)}, ensure_ascii=False),
+                        'content': json.dumps({'text': text}, ensure_ascii=False),
                         'uuid': str(uuid.uuid5(uuid.NAMESPACE_URL, env['GITHUB_RUN_ID'] + '-' + env['GITHUB_RUN_ATTEMPT']))})
     if not result['data']['message_id']:
         raise PublishError('Missing Feishu message receipt')
