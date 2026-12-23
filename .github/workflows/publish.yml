@@ -7,7 +7,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [check, writer-check, verify, renew, publish, audit, scan, retire]
+        options: [check, writer-check, verify, renew, publish, audit, scan, retire, alert-check, alert-test]
         required: true
       confirm_retire:
         description: Only after v-octop device acceptance, confirm legacy ID for retire
@@ -35,10 +35,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Run contract tests
+        id: contracts
         run: python3 -m unittest -b -v
       - name: Read VAI main
         id: vai
-        if: inputs.mode != 'renew' && inputs.mode != 'writer-check' && github.event.schedule != '17 1 * * *'
+        if: startsWith(inputs.mode, 'alert-') == false && inputs.mode != 'renew' && inputs.mode != 'writer-check' && github.event.schedule != '17 1 * * *'
         uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
         with:
           app-id: ${{ secrets.READER_APP_ID }}
@@ -63,7 +64,7 @@ jobs:
           permission-contents: read
       - name: Issue installation credential for this repository only
         id: writer
-        if: inputs.mode != 'check' && inputs.mode != 'audit'
+        if: startsWith(inputs.mode, 'alert-') == false && inputs.mode != 'check' && inputs.mode != 'audit'
         uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
         with:
           app-id: ${{ secrets.PUBLISHER_APP_ID }}
@@ -87,7 +88,7 @@ jobs:
           gh api installation/repositories --jq '.repositories[].full_name' | grep -Fx ictrektech/vos-publisher
           gh api repos/ictrektech/vos-publisher/environments/vos-appstore/secrets/public-key --silent
       - name: Maintain or publish
-        if: inputs.mode != 'check' && inputs.mode != 'audit' && inputs.mode != 'writer-check'
+        if: startsWith(inputs.mode, 'alert-') == false && inputs.mode != 'check' && inputs.mode != 'audit' && inputs.mode != 'writer-check'
         env:
           MODE: ${{ inputs.mode || (github.event.schedule == '9,39 * * * *' && 'scan') || 'renew' }}
           DISCOVER: ${{ steps.reader.outcome == 'success' }}
@@ -95,9 +96,31 @@ jobs:
           SOURCE: ${{ inputs.source }}
           VERSION: ${{ inputs.version }}
           CONFIRM_RETIRE: ${{ inputs.confirm_retire }}
+          FAILURE_FILE: ${{ runner.temp }}/publication-errors.txt
           WRITER: ${{ steps.writer.outputs.token }}
           VOS_APPSTORE_URL: ${{ secrets.VOS_APPSTORE_URL }}
           VOS_CONSOLE_USERNAME: ${{ secrets.VOS_CONSOLE_USERNAME }}
           VOS_CONSOLE_PASSWORD: ${{ secrets.VOS_CONSOLE_PASSWORD }}
           STORE_PAT: ${{ secrets.STORE_PAT }}
         run: python3 publisher.py
+
+      - name: Notify publisher operator in Feishu
+        if: >-
+          ${{ (success() && startsWith(inputs.mode, 'alert-')) ||
+              (failure() && vars.ALERT_ENABLED == 'true' && (inputs.mode == 'publish' || inputs.mode == 'scan' ||
+               github.event.schedule == '9,39 * * * *')) }}
+        env:
+          MODE: ${{ inputs.mode || 'scan' }}
+          SOURCE: ${{ inputs.source }}
+          VERSION: ${{ inputs.version }}
+          FAILED_STEP: >-
+            ${{ steps.contracts.outcome == 'failure' && '发布器自检' ||
+                steps.vai.outcome == 'failure' && 'VAI 读取授权' ||
+                steps.sources.outcome == 'failure' && '应用发现' ||
+                steps.reader.outcome == 'failure' && '仓库读取授权' ||
+                steps.writer.outcome == 'failure' && '环境写入授权' || '发布器启动或执行' }}
+          FAILURE_FILE: ${{ runner.temp }}/publication-errors.txt
+          ALERT_APP_ID: ${{ secrets.ALERT_APP_ID || secrets.FEISHU_APP_ID }}
+          ALERT_APP_SECRET: ${{ secrets.ALERT_APP_SECRET || secrets.FEISHU_APP_SECRET }}
+          ALERT_RECEIVER: ${{ secrets.ALERT_RECEIVER }}
+        run: python3 notify.py

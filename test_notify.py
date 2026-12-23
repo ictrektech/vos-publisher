@@ -1,0 +1,57 @@
+import json
+import os
+from pathlib import Path
+import unittest
+from unittest.mock import Mock, patch
+
+import notify
+import publisher
+
+
+class Notifications(unittest.TestCase):
+    def test_scan_keeps_failed_release_and_store_code(self):
+        rel = dict(tag_name='v2.1.0', published_at='2026', draft=False, assets=[dict(name='vos-publish.json',
+                   created_at=publisher.dt.datetime.now(publisher.UTC).isoformat())])
+        replies = [Mock(), Mock(), Mock()]
+        for response, result in zip(replies, [[rel], {'code': 20407}, {'code': 20807}]):
+            response.json.return_value = result
+        with patch.dict(os.environ, {'VOS_APPSTORE_URL':'https://example.org'}), \
+             patch.object(publisher, 'CATALOG', {'demo':'demo.id'}), \
+             patch.object(publisher, 'credential', return_value={'token':'fixture'}), \
+             patch.object(publisher, 'requested', return_value=('2.1.0','digest')), \
+             patch.object(publisher, 'package', return_value=(b'',b'','2.1.0')), \
+             patch.object(publisher, 'call', side_effect=replies), \
+             patch.object(publisher, 'report') as report:
+            with self.assertRaises(notify.PublishError):
+                publisher.run('scan','','')
+            app, version, stage, error = report.call_args.args
+            self.assertEqual((app, version, stage), ('demo','2.1.0','上传 stable 安装包'))
+            self.assertIn('20807', notify.reason(error))
+            self.assertIn('asset:content:manage', notify.reason(error))
+
+    def test_no_raw_errors_or_invalid_tags(self):
+        self.assertNotIn('private', notify.reason(ValueError('private')))
+        self.assertEqual(notify.label('bad\nlink'), '未确定')
+
+    @patch('notify.requests.post')
+    def test_simulated_alert(self, post):
+        env = dict(MODE='alert-test', GITHUB_RUN_ID='123', GITHUB_RUN_ATTEMPT='1',
+                   ALERT_APP_ID='fixture', ALERT_APP_SECRET='secret', ALERT_RECEIVER='me@example.org')
+        response = post.return_value
+        response.status_code = 200
+        response.json.side_effect = [{'code':0,'tenant_access_token':'fixture'},
+                                     {'code':0,'data':{'message_id':'ok'}}]
+        notify.send(env)
+        args = post.call_args.kwargs
+        self.assertEqual(args['params']['receive_id_type'], 'email')
+        text = json.loads(args['json']['content'])['text']
+        for expected in ['测试','20807','ViviHarness','0.0.0-test','runs/123']:
+            self.assertIn(expected, text)
+        self.assertNotIn('secret', text)
+
+    def test_global_failure(self):
+        with patch.object(Path,'exists',return_value=False):
+            msg = notify.message(dict(MODE='scan', FAILURE_FILE='unused', FAILED_STEP='应用发现',
+                                      GITHUB_RUN_ID='123', SOURCE='V-Scheduler'))
+            self.assertIn('应用发现', msg)
+            self.assertNotIn('V-Scheduler', msg)

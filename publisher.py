@@ -14,6 +14,8 @@ from pathlib import Path
 import requests
 import yaml
 
+from notify import Denied, PublishError, report, reason
+
 CONSOLE = 'https://console.ictrek.com/api'
 APPS = '/api/v1/repositories/apps-prod/appstore/apps'
 CATALOG = json.loads(Path(__file__).with_name('sources.json').read_text())
@@ -22,13 +24,9 @@ RENEW = dt.timedelta(days=7)
 UTC = dt.timezone.utc
 
 
-class Denied(Exception):
-    pass
-
-
 def require(ok, message):
     if not ok:
-        raise RuntimeError(message)
+        raise PublishError(message)
 
 
 def origin():
@@ -191,7 +189,8 @@ def requested(repo, rel):
     return tag[1:], ticket['digest']
 
 
-def pending(repo, item):
+def pending(repo, item, context):
+    context.update(version='', stage='读取 GitHub Release')
     path = f'https://api.github.com/repos/ictrektech/{repo}/releases?per_page=30'
     releases = call('GET', path, headers=github()).json()
     for rel in sorted(releases, key=lambda x:x['published_at'] or ''):
@@ -200,6 +199,7 @@ def pending(repo, item):
         stamp = max(a['created_at'] for a in rel['assets'] if a['name']=='vos-publish.json')
         if dt.datetime.fromisoformat(stamp.replace('Z','+00:00')) < dt.datetime.now(UTC)-dt.timedelta(days=2):
             continue
+        context.update(version=rel['tag_name'].removeprefix('v'), stage='校验上架请求')
         match = requested(repo, rel)
         if not match:
             continue
@@ -207,26 +207,31 @@ def pending(repo, item):
         tag_version = version
         if repo in ('immich','map-tiles'):
             version = package(repo, version, digest)[2]
+        context.update(version=version, stage="查询商店版本")
         url = origin()+APPS+'/'+CATALOG[repo]+'/'+version
         reply = call('GET',url,headers=auth(item)).json()
         if reply['code'] == 20407:
-            run('publish',repo,tag_version,item,digest)
+            run('publish',repo,tag_version,item,digest,context)
         else:
-            require(reply['code']==0 and reply['data']['id']==CATALOG[repo] and
+            require(reply['code']==0, 'API rejected request, code %d' % int(reply['code']))
+            require(reply['data']['id']==CATALOG[repo] and
                     any(x['version']==version and x['channel']=='stable'
                         for x in reply['data']['releases']), 'Unexpected release state')
             print('Already stable', repo, version)
 
 
-def run(mode, repo, version, item=None, expected=None):
+def run(mode, repo, version, item=None, expected=None, context=None):
+    if context is None:
+        context = {}
     if mode == 'scan':
+        context.update(stage="校验商店发布凭证")
         item = credential()
         failed = []
         for name in CATALOG:
             try:
-                pending(name, item)
+                pending(name, item, context)
             except Exception as exc:
-                print('Source failed', name, type(exc).__name__)
+                report(name, context['version'], context['stage'], exc)
                 failed.append(name)
         require(not failed, 'Check failed sources: '+','.join(failed))
         return
@@ -250,17 +255,21 @@ def run(mode, repo, version, item=None, expected=None):
         require(repo == 'v-octop' and os.environ.get('CONFIRM_RETIRE') == 'com.ictrek.v-agent'
                 and os.environ.get('GITHUB_EVENT_NAME') == 'workflow_dispatch',
                 'Manual confirmation and v-octop acceptance required')
+    context.update(stage='校验 GitHub 安装包', version=version)
     body, inner, version = package(repo, version, expected)
     if mode == 'check':
         return
+    context.update(stage='校验商店发布凭证', version=version)
     item = item or credential()
     app = CATALOG[repo]
     if mode == 'publish':
+        context.update(stage='上传 stable 安装包')
         result = data(call('POST', origin() + APPS, headers=auth(item),
                            files={'package': ('package.tar', body, 'application/octet-stream')},
                            data={'channel': 'stable', 'force': 'false'}))
         require((result['app_id'], result['version'], result['channel'], result['status'])
                 == (app, version, 'stable', 'published'), 'Unexpected upload response')
+    context.update(stage='核对 stable 记录和回下载内容')
     verify(item, app, version, inner)
     if mode == 'retire':
         legacy = origin() + APPS + '/com.ictrek.v-agent'
@@ -271,11 +280,18 @@ def run(mode, repo, version, item=None, expected=None):
 
 
 if __name__ == '__main__':
+    mode = os.environ['MODE']
+    repo = os.environ.get('SOURCE', '')
+    version = os.environ.get('VERSION', '')
+    context = dict(stage='读取 VAI 应用清单')
     try:
         if os.environ.get('DISCOVER') == 'true':
             from discover import extend
             extend(CATALOG)
-        run(os.environ['MODE'], os.environ.get('SOURCE', ''), os.environ.get('VERSION', ''))
+        run(mode, repo, version, context=context)
     except Exception as exc:
-        # Do not print URLs, headers, API response bodies or credential-bearing exceptions.
-        sys.exit(str(exc) if type(exc) is RuntimeError else 'Publisher stopped: ' + type(exc).__name__)
+        if mode == 'publish':
+            report(repo, context.get('version', version), context['stage'], exc)
+        elif mode == 'scan' and 'version' not in context:
+            report('vos-publisher', '', context['stage'], exc)
+        sys.exit(reason(exc))
