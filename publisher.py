@@ -304,6 +304,22 @@ def run(mode, repo, version, item=None, expected=None, context=None):
                 failed.append(name)
         require(not failed, 'Check failed sources: '+','.join(failed))
         return
+    if mode == 'store-audit':
+        item = credential()
+        failed = []
+        for name in CATALOG:
+            try:
+                rel = call('GET',f'https://api.github.com/repos/ictrektech/{name}/releases/latest',
+                           headers=github()).json()
+                tag = rel['tag_name'][1:]
+                print('Checking latest', name, tag, flush=True)
+                _, inner, actual = package(name, tag)
+                verify(item, CATALOG[name], actual, inner)
+            except Exception as exc:
+                print('Store check failed', name, reason(exc), flush=True)
+                failed.append(name)
+        require(not failed, 'Unverified releases: '+','.join(failed))
+        return
     if mode == 'audit':
         failed = []
         for name in CATALOG:
