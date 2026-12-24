@@ -167,8 +167,14 @@ def valid_version(repo, version, actual, filename):
 
 def verify(item, app, version, inner):
     detail = data(call('GET', origin() + APPS + '/' + app + '/' + version, headers=auth(item)))
-    require(detail['id'] == app and any(x['version'] == version and x['channel'] == 'stable'
-            for x in detail['releases']), 'Stable release missing')
+    require(detail['id'] == app, 'Unexpected store app ID')
+    matches = [x for x in detail['releases'] if x['version'] == version]
+    if not any(x['channel'] == 'stable' for x in matches):
+        channels = {x.get('channel') for x in matches}
+        print('Exact version records', app, len(matches), 'of', len(detail['releases']),
+              'channels', sorted(c for c in channels if isinstance(c, str)
+                                 and re.fullmatch(r'[a-zA-Z0-9._-]{1,32}', c)))
+        require(False, 'Stable release missing')
     download = call('GET', origin() + f'/repository/apps-prod/apps/{app}/{version}/app.tar.gz')
     require(download.content == inner, 'Downloaded package mismatch')
     print('Verified stable release and downloaded bytes', app, version)
