@@ -23,7 +23,7 @@ permissions:
   contents: read
 concurrency:
   group: vos-appstore
-  cancel-in-progress: false
+  queue: max
 jobs:
   publisher:
     if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || (github.event.schedule == '17 1 * * *' && vars.RENEW_ENABLED == 'true') || (github.event.schedule == '9,39 * * * *' && vars.SCAN_ENABLED == 'true'))
