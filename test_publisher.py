@@ -141,3 +141,63 @@ class Requests(unittest.TestCase):
         for repo in ('V-Scheduler','v-octop'):
             with self.assertRaises(RuntimeError):
                 p.run('retire',repo,'1.2.3')
+
+
+class Delivery(unittest.TestCase):
+    def setUp(self):
+        for name in ('origin','call','requested','package','credential','verify','upload','auth','record_success','new_build','github'):
+            stub = patch.object(p, name)
+            setattr(self, name, stub.start())
+            self.addCleanup(stub.stop)
+        wait = patch.object(p.time, 'sleep')
+        wait.start()
+        self.addCleanup(wait.stop)
+        self.requested.return_value = ('1.2.3','digest')
+        self.package.return_value = (b'outer',b'inner','1.2.3')
+        self.credential.return_value = 'fixture'
+
+    def deliver(self, *codes):
+        responses = [dict(tag_name='v1.2.3')] + [dict(code=c) for c in codes]
+        self.call.side_effect = [Mock(json=Mock(return_value=r)) for r in responses]
+        p.run('deliver','ViviCode','1.2.3')
+
+    def test_existing_still_downloads(self):
+        self.deliver(0)
+        self.upload.assert_not_called()
+        self.record_success.assert_not_called()
+        self.verify.assert_called_once_with('fixture','com.ictrek.zcode','1.2.3',b'inner')
+
+    def test_missing(self):
+        self.deliver(20407)
+        self.package.assert_called_once_with('ViviCode','1.2.3','digest')
+        self.upload.assert_called_once_with('fixture','com.ictrek.zcode','1.2.3',b'outer')
+        self.verify.assert_called_once()
+
+    def test_uncertain_write(self):
+        self.upload.side_effect = p.PublishError('HTTP 503')
+        self.deliver(20407,0)
+        self.upload.assert_called_once()
+        self.verify.assert_called_once()
+
+    def test_retry_only_after_missing(self):
+        self.upload.side_effect = [p.PublishError('HTTP 503'),None]
+        self.deliver(20407,20407)
+        self.assertEqual(self.upload.call_count,2)
+        self.verify.assert_called_once()
+
+    def test_denied(self):
+        with self.assertRaises(p.PublishError):
+            self.deliver(20807)
+        self.upload.assert_not_called()
+
+    def test_untrusted_marker(self):
+        self.requested.return_value = None
+        with self.assertRaises(p.PublishError):
+            self.deliver(20407)
+        self.credential.assert_not_called()
+
+    def test_mismatch(self):
+        self.verify.side_effect = p.PublishError('Downloaded package mismatch')
+        with self.assertRaises(p.PublishError):
+            self.deliver(20407)
+        self.record_success.assert_not_called()

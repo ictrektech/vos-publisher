@@ -7,7 +7,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [check, writer-check, verify, renew, publish, audit, scan, retire, alert-check, alert-test]
+        options: [deliver, check, writer-check, verify, renew, publish, audit, scan, retire, alert-check, alert-test]
         required: true
       confirm_retire:
         description: Only after v-octop device acceptance, confirm legacy ID for retire
@@ -109,7 +109,7 @@ jobs:
       - name: Report VOS publication results in Feishu
         if: >-
           ${{ (success() && startsWith(inputs.mode, 'alert-')) ||
-              (!cancelled() && vars.ALERT_ENABLED == 'true' && (inputs.mode == 'scan' ||
+              (!cancelled() && vars.ALERT_ENABLED == 'true' && (inputs.mode == 'deliver' || inputs.mode == 'scan' ||
                github.event.schedule == '9,39 * * * *')) }}
         env:
           MODE: ${{ inputs.mode || 'scan' }}

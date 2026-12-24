@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import tarfile
+import time
 from urllib.parse import urlsplit
 
 from pathlib import Path
@@ -228,9 +229,63 @@ def pending(repo, item, context):
             print('Already stable', repo, version)
 
 
+def deliver(repo, version, context):
+    """Handle one bot request. Never infer absence from a failed lookup."""
+    require(repo in CATALOG, 'Unregistered source')
+    require(re.fullmatch(r'[0-9]+[.][0-9]+[.][0-9]+(?:-[a-zA-Z0-9.-]+)?', version),
+            'Invalid version')
+    context.update(stage='校验上架请求', version=version)
+    rel = call('GET', f'https://api.github.com/repos/ictrektech/{repo}/releases/tags/v{version}',
+               headers=github()).json()
+    require(rel['tag_name']=='v'+version, 'Wrong release tag')
+    ticket = requested(repo, rel)
+    require(ticket and ticket[0]==version, 'Missing publication request')
+    context.update(stage='校验 GitHub 安装包')
+    body, inner, actual = package(repo, version, ticket[1])
+    app = CATALOG[repo]
+    context.update(version=actual, stage='校验商店发布凭证')
+    item = credential()
+    for attempt in range(4):
+        context.update(stage='查询商店版本')
+        reply = call('GET', origin()+APPS+'/'+app+'/'+actual, headers=auth(item)).json()
+        if reply['code'] == 0:
+            break
+        require(reply['code']==20407, 'API rejected request, code %d' % int(reply['code']))
+        require(attempt < 3, 'Upload not confirmed after retries')
+        context.update(stage='上传 stable 安装包', notify=new_build(rel))
+        try:
+            upload(item, app, actual, body)
+            break
+        except (requests.Timeout, requests.ConnectionError, PublishError) as exc:
+            if isinstance(exc, PublishError) and str(exc) not in ('HTTP 502','HTTP 503','HTTP 504'):
+                raise
+            print('Transient upload failure. Checking the exact store version before retry.')
+            time.sleep(10 * (attempt+1))
+    context.update(stage='核对 stable 记录和回下载内容')
+    verify(item, app, actual, inner)
+    if context.get('notify'):
+        record_success(repo, actual)
+
+
+def upload(item, app, version, body):
+    result = data(call('POST', origin() + APPS, headers=auth(item),
+                       files={'package': ('package.tar', body, 'application/octet-stream')},
+                       data={'channel': 'stable', 'force': 'false'}))
+    require((result['app_id'], result['version'], result['channel'], result['status'])
+            == (app, version, 'stable', 'published'), 'Unexpected upload response')
+
+
+def record_success(repo, version):
+    if os.getenv('SUCCESS_FILE'):
+        with open(os.environ['SUCCESS_FILE'], 'a', encoding='utf-8') as output:
+            output.write(f'{repo} · {version} · stable 回下载验证通过\n')
+
+
 def run(mode, repo, version, item=None, expected=None, context=None):
     if context is None:
         context = {}
+    if mode == 'deliver':
+        return deliver(repo, version, context)
     if mode == 'scan':
         context.update(stage="校验商店发布凭证")
         item = credential()
@@ -275,16 +330,11 @@ def run(mode, repo, version, item=None, expected=None, context=None):
     app = CATALOG[repo]
     if mode == 'publish':
         context.update(stage='上传 stable 安装包')
-        result = data(call('POST', origin() + APPS, headers=auth(item),
-                           files={'package': ('package.tar', body, 'application/octet-stream')},
-                           data={'channel': 'stable', 'force': 'false'}))
-        require((result['app_id'], result['version'], result['channel'], result['status'])
-                == (app, version, 'stable', 'published'), 'Unexpected upload response')
+        upload(item, app, version, body)
     context.update(stage='核对 stable 记录和回下载内容')
     verify(item, app, version, inner)
-    if mode == 'publish' and context.get('notify') and os.getenv('SUCCESS_FILE'):
-        with open(os.environ['SUCCESS_FILE'], 'a', encoding='utf-8') as output:
-            output.write(f'{repo} · {version} · stable 回下载验证通过\n')
+    if mode == 'publish' and context.get('notify'):
+        record_success(repo, version)
     if mode == 'retire':
         legacy = origin() + APPS + '/com.ictrek.v-agent'
         require(call('DELETE', legacy+'?all=true', headers=auth(item)).json()['code'] in (0,20407),
@@ -304,5 +354,6 @@ if __name__ == '__main__':
             extend(CATALOG)
         run(mode, repo, version, context=context)
     except Exception as exc:
-        # Only a newly built release discovered by the scan can generate a group report.
+        if mode == 'deliver' and context.get('notify'):
+            report(repo, context['version'], context['stage'], exc)
         sys.exit(reason(exc))
