@@ -238,6 +238,7 @@ def deliver(repo, version, context):
     rel = call('GET', f'https://api.github.com/repos/ictrektech/{repo}/releases/tags/v{version}',
                headers=github()).json()
     require(rel['tag_name']=='v'+version, 'Wrong release tag')
+    context.update(notify=new_build(rel))
     ticket = requested(repo, rel)
     require(ticket and ticket[0]==version, 'Missing publication request')
     context.update(stage='校验 GitHub 安装包')
@@ -245,6 +246,7 @@ def deliver(repo, version, context):
     app = CATALOG[repo]
     context.update(version=actual, stage='校验商店发布凭证')
     item = credential()
+    attempted = False
     for attempt in range(4):
         context.update(stage='查询商店版本')
         reply = call('GET', origin()+APPS+'/'+app+'/'+actual, headers=auth(item)).json()
@@ -252,7 +254,8 @@ def deliver(repo, version, context):
             break
         require(reply['code']==20407, 'API rejected request, code %d' % int(reply['code']))
         require(attempt < 3, 'Upload not confirmed after retries')
-        context.update(stage='上传 stable 安装包', notify=new_build(rel))
+        context.update(stage='上传 stable 安装包')
+        attempted = True
         try:
             upload(item, app, actual, body)
             break
@@ -263,7 +266,7 @@ def deliver(repo, version, context):
             time.sleep(10 * (attempt+1))
     context.update(stage='核对 stable 记录和回下载内容')
     verify(item, app, actual, inner)
-    if context.get('notify'):
+    if attempted and context.get('notify'):
         record_success(repo, actual)
 
 

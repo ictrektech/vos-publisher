@@ -7,7 +7,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [deliver, check, writer-check, verify, renew, publish, audit, scan, retire, alert-check, alert-test]
+        options: [check, deliver, writer-check, verify, renew, publish, audit, scan, retire, alert-check, alert-test]
         required: true
       confirm_retire:
         description: Only after v-octop device acceptance, confirm legacy ID for retire

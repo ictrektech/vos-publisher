@@ -152,6 +152,7 @@ class Delivery(unittest.TestCase):
         wait = patch.object(p.time, 'sleep')
         wait.start()
         self.addCleanup(wait.stop)
+        self.origin.return_value = 'https://store.invalid'
         self.requested.return_value = ('1.2.3','digest')
         self.package.return_value = (b'outer',b'inner','1.2.3')
         self.credential.return_value = 'fixture'
