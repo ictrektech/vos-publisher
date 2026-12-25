@@ -15,3 +15,9 @@ Automatic notifications cover only VAI releases processed by deliver or discover
 ## Immediate publication
 
 Run the main workflow with mode `deliver`, the registered source repository name and the GitHub release version without v. This handles one signed-in Actions bot request after the application attaches its marker. The publisher checks the release, request, package digest and manifest, queries the exact version and uploads only on 20407. After a transient upload failure it checks the version again before retrying. Existing versions must also pass a stable download byte comparison. A failed job is a failed delivery. Retry the same version without bumping it. Scheduled discovery remains available for missed requests. New uploads use the same notification rules as the scanner.
+
+## Model cards
+
+[Check the target](https://github.com/ictrektech/vos-publisher/actions/workflows/card-store.yml) using the existing content PAT. An asset administrator provisions an active raw repository named model-cards-prod with anonymous downloads, authenticated writes and a dedicated read-only download route. Never grant repository creation to the publisher. Allow only this workflow to modify the index. Keep the appstore repository separate.
+
+[Review and publish one model card](https://github.com/ictrektech/vos-publisher/actions/workflows/cards.yml) loads a private review candidate from modelinfer-cards. Run check on main with the full reviewed main commit, model_*.tar filename and approved outer SHA-256. Only a maintainer who has verified the source, licenses, scripts, binary contents and deployment should select publish with these exact values. That action makes the card public. It writes immutable package files before updating index.yml and checks downloads. No card code runs in the publisher. On a first-upload interruption, inspect any orphaned files and restore a valid catalog before retrying. Never reuse a version for changed content.

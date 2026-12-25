@@ -1,0 +1,51 @@
+name: Review and publish one model card
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [check, publish]
+        required: true
+      commit:
+        description: Full reviewed modelinfer-cards commit SHA
+        required: true
+      filename:
+        description: Exact reviewed offline tar filename
+        required: true
+      digest:
+        description: Approved SHA-256 of that offline tar
+        required: true
+permissions: {}
+concurrency:
+  group: model-cards-prod
+  cancel-in-progress: false
+jobs:
+  card:
+    if: github.ref == 'refs/heads/main'
+    environment: vos-appstore
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        id: reader
+        with:
+          app-id: ${{ secrets.READER_APP_ID }}
+          private-key: ${{ secrets.READER_APP_PRIVATE_KEY }}
+          owner: ictrektech
+          repositories: modelinfer-cards
+          permission-contents: read
+      - name: Validate exact candidate and publish only when requested
+        env:
+          SOURCE_READER: ${{ steps.reader.outputs.token }}
+          MODE: ${{ inputs.mode }}
+          COMMIT: ${{ inputs.commit }}
+          FILENAME: ${{ inputs.filename }}
+          DIGEST: ${{ inputs.digest }}
+          VOS_APPSTORE_URL: ${{ secrets.VOS_APPSTORE_URL }}
+          STORE_PAT: ${{ inputs.mode == 'publish' && secrets.STORE_PAT || '' }}
+        run: python3 cards.py

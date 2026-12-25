@@ -1,0 +1,120 @@
+"""Publish one explicitly reviewed private candidate without executing its contents."""
+import hashlib
+import io
+import json
+import os
+from pathlib import PurePosixPath
+import re
+import tarfile
+
+import requests
+import yaml
+
+from publisher import asset_bytes, auth, call, data, github, origin, require
+
+REPO = 'model-cards-prod'
+SOURCE = 'modelinfer-cards'
+LIMIT = 64 << 20
+
+
+def digest(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def unpack(blob, outer=False):
+    files = {}
+    size = 0
+    with tarfile.open(fileobj=io.BytesIO(blob), mode='r:' if outer else 'r:gz') as t:
+        for item in t:
+            path = PurePosixPath(item.name)
+            require(item.isfile() and not path.is_absolute() and '..' not in path.parts
+                    and str(path) == item.name and item.name not in files, 'Invalid member')
+            size += item.size
+            require(size <= LIMIT and len(files) < 4096, 'Oversized card')
+            if outer:
+                require(item.name in ('model.tar.gz', 'assets/README.txt'), 'Unexpected outer member')
+            else:
+                require(item.name in ('manifest.yaml','README.md') or path.parts[0] in ('configs','scripts'),
+                        'Unexpected card member')
+            files[item.name] = t.extractfile(item).read()
+    return files
+
+
+def inspect_card(offline, filename, expected):
+    require(digest(offline) == expected, 'Review digest does not match')
+    package = unpack(offline, True)['model.tar.gz']
+    files = unpack(package)
+    manifest = files['manifest.yaml']
+    require(len(manifest) <= 1 << 20, 'Oversized manifest')
+    m = yaml.safe_load(manifest)
+    key, ver = m['id'], m['version']
+    require(re.fullmatch(r'com\.ictrek\.[a-zA-Z0-9._-]+', key) and
+            re.fullmatch(r'\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?', ver) and
+            filename == f'model_{key}_{ver}.tar', 'Invalid release identity')
+    require(m['name'] and m['model'] and m['lifecycle'], 'Incomplete manifest')
+    for script in m['lifecycle'].values():
+        name = script.removeprefix('./')
+        require(name.startswith('scripts/') and name in files, 'Missing script')
+    entry = {k:m[k] for k in ('name','description','id','version','category','tags','model','images') if k in m}
+    entry.update(manifest=f'meta/{key}/{ver}/manifest.yaml', package=f'models/{key}/{ver}/model.tar.gz',
+                 sha256=digest(package))
+    entry['size-bytes'] = len(package)
+    return entry, {entry['manifest']:manifest, entry['package']:package, 'offline/'+filename:offline}
+
+
+def publish(entry, files):
+    base = origin() + '/repository/' + REPO + '/'
+    headers = auth(json.loads(os.environ['STORE_PAT']))
+    repo = data(call('GET', origin()+'/api/v1/repositories/'+REPO, headers=headers))
+    require(repo['name']==REPO and repo['status']=='active' and repo['anonymous_read'] and
+            repo['business_type']==repo['write_policy']=='raw', 'Expected active public raw repository')
+
+    def read(path):
+        r = requests.get(base+path, timeout=60, allow_redirects=False)
+        if r.status_code == 404:
+            return None
+        require(r.status_code == 200, 'Public download failed')
+        return r.content
+
+    def write(path, content, new):
+        h = dict(headers)
+        if new:
+            h['If-None-Match'] = '*'
+        call('PUT',base+path,headers=h,data=content)
+        require(read(path)==content, 'Readback mismatch')
+
+    prior = read('index.yml')
+    if prior is None:
+        require(repo['object_count']==0 or os.environ.get('ALLOW_INITIAL_INDEX')=='true',
+                'Missing index in nonempty repository; check previous upload')
+    index = yaml.safe_load(prior) if prior is not None else dict(apiVersion='vos.ictrek.com/v1alpha1',kind='ModelIndex',models=[])
+    require(index['kind']=='ModelIndex' and isinstance(index['models'],list),'Invalid catalog')
+    matches = [m for m in index['models'] if (m['id'],m['version'])==(entry['id'],entry['version'])]
+    require(not matches or matches==[entry], 'Version already published with different content')
+    for path, content in files.items():
+        stored = read(path)
+        if stored is None:
+            write(path,content,True)
+        else:
+            require(stored==content, 'Immutable file conflict')
+    if not matches:
+        index['models'].append(entry)
+        require(read('index.yml')==prior,'Catalog changed during upload')
+        write('index.yml',yaml.safe_dump(index,allow_unicode=True,sort_keys=False).encode(),prior is None)
+    print('Verified public files and index',entry['id'],entry['version'])
+
+
+def main():
+    commit, filename, sha = (os.environ[k] for k in ('COMMIT','FILENAME','DIGEST'))
+    require(re.fullmatch('[a-f0-9]{40}',commit) and re.fullmatch('[a-f0-9]{64}',sha),'Invalid commit or digest')
+    release = call('GET',f'https://api.github.com/repos/ictrektech/{SOURCE}/releases/tags/review-{commit}',headers=github()).json()
+    require(release['prerelease'] and not release['draft'] and release['target_commitish']==commit,'Wrong candidate')
+    asset, = [a for a in release['assets'] if a['name']==filename]
+    entry, files = inspect_card(asset_bytes(SOURCE,asset,LIMIT),filename,sha)
+    print('Verified private candidate',entry['id'],entry['version'],sha)
+    if os.environ['MODE']=='publish':
+        publish(entry,files)
+
+
+if __name__ == '__main__':
+    main()
