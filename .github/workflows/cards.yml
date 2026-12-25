@@ -17,8 +17,8 @@ on:
         required: true
 permissions: {}
 concurrency:
-  group: model-cards-prod
-  cancel-in-progress: false
+  group: vos-appstore
+  queue: max
 jobs:
   card:
     if: github.ref == 'refs/heads/main'
@@ -39,6 +39,14 @@ jobs:
           owner: ictrektech
           repositories: modelinfer-cards
           permission-contents: read
+      - name: Issue installation credential for this repository only
+        id: writer
+        if: inputs.mode == 'publish'
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        with:
+          app-id: ${{ secrets.PUBLISHER_APP_ID }}
+          private-key: ${{ secrets.PUBLISHER_APP_PRIVATE_KEY }}
+          permission-environments: write
       - name: Validate exact candidate and publish only when requested
         env:
           SOURCE_READER: ${{ steps.reader.outputs.token }}
@@ -47,5 +55,8 @@ jobs:
           FILENAME: ${{ inputs.filename }}
           DIGEST: ${{ inputs.digest }}
           VOS_APPSTORE_URL: ${{ secrets.VOS_APPSTORE_URL }}
+          WRITER: ${{ steps.writer.outputs.token }}
+          VOS_CONSOLE_USERNAME: ${{ inputs.mode == 'publish' && secrets.VOS_CONSOLE_USERNAME || '' }}
+          VOS_CONSOLE_PASSWORD: ${{ inputs.mode == 'publish' && secrets.VOS_CONSOLE_PASSWORD || '' }}
           STORE_PAT: ${{ inputs.mode == 'publish' && secrets.STORE_PAT || '' }}
         run: python3 cards.py

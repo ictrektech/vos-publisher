@@ -1,7 +1,6 @@
 """Publish one explicitly reviewed private candidate without executing its contents."""
 import hashlib
 import io
-import json
 import os
 from pathlib import PurePosixPath
 import re
@@ -10,7 +9,7 @@ import tarfile
 import requests
 import yaml
 
-from publisher import asset_bytes, auth, call, data, github, origin, require
+from publisher import asset_bytes, auth, call, credential, data, github, origin, require
 
 REPO = 'model-cards-prod'
 SOURCE = 'modelinfer-cards'
@@ -64,7 +63,7 @@ def inspect_card(offline, filename, expected):
 
 def publish(entry, files):
     base = origin() + '/repository/' + REPO + '/'
-    headers = auth(json.loads(os.environ['STORE_PAT']))
+    headers = auth(credential())
     repo = data(call('GET', origin()+'/api/v1/repositories/'+REPO, headers=headers))
     require(repo['name']==REPO and repo['status']=='active' and repo['anonymous_read'] and
             repo['business_type']==repo['write_policy']=='raw', 'Expected active public raw repository')

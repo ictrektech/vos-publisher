@@ -1,6 +1,4 @@
 import io
-import json
-import os
 import tarfile
 import unittest
 from unittest.mock import patch
@@ -36,7 +34,7 @@ class Cards(unittest.TestCase):
         def get(url,**kw):
             return type('Response',(),dict(content=saved.get(url),status_code=200 if url in saved else 404))
         repo=dict(name=cards.REPO,status='active',anonymous_read=True,business_type='raw',write_policy='raw',object_count=0)
-        with patch.dict(os.environ,STORE_PAT=json.dumps({'token':'fixture'})), patch.object(cards,'origin',return_value='http://example.invalid'), patch.object(cards,'call',call), patch.object(cards,'data',return_value=repo), patch.object(cards.requests,'get',get):
+        with patch.object(cards,'credential',return_value={'token':'fixture'}), patch.object(cards,'origin',return_value='http://example.invalid'), patch.object(cards,'call',call), patch.object(cards,'data',return_value=repo), patch.object(cards.requests,'get',get):
             cards.publish(entry,objects)
             self.assertTrue(list(saved)[-1].endswith('/index.yml'))
             cards.publish(entry,objects)
