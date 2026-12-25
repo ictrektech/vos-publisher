@@ -11,7 +11,7 @@ import yaml
 
 from publisher import asset_bytes, auth, call, credential, data, github, origin, require
 
-REPO = 'model-cards-prod'
+REPO = 'model-card-prod'
 SOURCE = 'modelinfer-cards'
 LIMIT = 64 << 20
 

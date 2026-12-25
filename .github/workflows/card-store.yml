@@ -1,5 +1,14 @@
 name: Check model card repository
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      initialize:
+        description: Create only a missing index in an empty model-card-prod
+        type: boolean
+        default: false
+concurrency:
+  group: vos-appstore
+  queue: max
 permissions: {}
 jobs:
   inspect:
@@ -28,5 +37,38 @@ jobs:
               print(name, r.status_code, j.get('code'))
               if j.get('code') == 0:
                   d = j['data']
-                  print({k:d.get(k) for k in ['business_type','write_policy','anonymous_read','status']})
+                  print({k:d.get(k) for k in ['business_type','write_policy','anonymous_read','status','object_count']})
+          PY
+      - name: Initialize and verify the empty public catalog
+        if: inputs.initialize
+        env:
+          ORIGIN: ${{ secrets.VOS_APPSTORE_URL }}
+          PAT: ${{ secrets.STORE_PAT }}
+        run: |
+          python3 - <<'PY'
+          import json, os, requests
+          base = os.environ['ORIGIN'].rstrip('/')
+          headers = {'Authorization': 'Bearer ' + json.loads(os.environ['PAT'])['token']}
+          repo = requests.get(base+'/api/v1/repositories/model-card-prod', headers=headers,
+                              timeout=15, allow_redirects=False)
+          assert repo.status_code == 200 and repo.json()['code'] == 0
+          d = repo.json()['data']
+          assert d['name'] == 'model-card-prod' and d['status'] == 'active' and d['anonymous_read']
+          assert d['business_type'] == d['write_policy'] == 'raw'
+          url = base + '/repository/model-card-prod/index.yml'
+          body = b'apiVersion: vos.ictrek.com/v1alpha1\nkind: ModelIndex\nmodels: []\n'
+          def read():
+              return requests.get(url, timeout=15, allow_redirects=False)
+          prior = read()
+          if prior.status_code == 404:
+              assert d['object_count'] == 0
+              r = requests.put(url, data=body, headers={**headers, 'If-None-Match':'*',
+                  'Content-Type':'application/yaml'}, timeout=30, allow_redirects=False)
+              print('Index PUT', r.status_code)
+              assert 200 <= r.status_code < 300
+          else:
+              assert prior.status_code == 200 and prior.content == body
+          downloaded = read()
+          assert downloaded.status_code == 200 and downloaded.content == body
+          print('Verified anonymous empty index download')
           PY

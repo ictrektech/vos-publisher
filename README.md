@@ -18,8 +18,10 @@ Run the main workflow with mode `deliver`, the registered source repository name
 
 ## Model cards
 
-[Check the target](https://github.com/ictrektech/vos-publisher/actions/workflows/card-store.yml) using the existing content PAT. An asset administrator provisions an active raw repository named model-cards-prod with anonymous downloads, authenticated writes and a dedicated read-only download route. Never grant repository creation to the publisher. Allow only this workflow to modify the index. Keep the appstore repository separate.
+[Check the target](https://github.com/ictrektech/vos-publisher/actions/workflows/card-store.yml) using the existing content PAT. An asset administrator provisions an active raw repository named model-card-prod with anonymous downloads, authenticated writes and a dedicated read-only download route. Never grant repository creation to the publisher. Allow only this workflow to modify the index. Keep the appstore repository separate.
 
 [Review and publish one model card](https://github.com/ictrektech/vos-publisher/actions/workflows/cards.yml) loads a private review candidate from modelinfer-cards. Run check on main with the full reviewed main commit, model_*.tar filename and approved outer SHA-256. Only a maintainer who has verified the source, licenses, scripts, binary contents and deployment should select publish with these exact values. That action makes the card public. It writes immutable package files before updating index.yml and checks downloads. No card code runs in the publisher. On a first-upload interruption, inspect any orphaned files and restore a valid catalog before retrying. Never reuse a version for changed content.
 
 Card and application publication share the vos-appstore queue and PAT preflight and renewal. Card checks run without write credentials. Review approval binds the private commit, archive name and outer SHA-256. The raw repository receives only the approved files, followed by index.yml. An ordinary application scan never approves or publishes a model card.
+
+For a new empty repository only, select initialize in Check the target. It creates index.yml and verifies its anonymous download. Leave initialize unchecked for read-only inspection.
