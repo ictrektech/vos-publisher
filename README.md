@@ -28,4 +28,4 @@ Card and application publication share the vos-appstore queue and PAT preflight 
 
 For a new empty repository only, select initialize in Check the target. It creates index.yml and verifies its anonymous download. Leave initialize unchecked for read-only inspection.
 
-Card uploads allow 90 seconds for socket writes. After a timeout or connection loss, the publisher reads the object before retrying. Matching bytes are reused and unexpected changes stop publication.
+Card uploads stream a fixed-length request body with a 90-second timeout per socket write and a 30-minute job limit. After a timeout or connection loss, the publisher reads the object before retrying. Matching bytes are reused and unexpected changes stop publication.

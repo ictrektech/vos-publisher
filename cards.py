@@ -88,9 +88,11 @@ def publish(entry, files):
                 if stored == content:
                     return
                 require(stored == expected, 'Remote content changed during retry')
-            # The connect timeout also bounds socket writes while sending the body.
+            # BytesIO preserves Content-Length and gives each socket write its
+            # own timeout. Each retry starts at byte zero.
+            print('Uploading', path, len(content), 'bytes', flush=True)
             try:
-                r = requests.put(base+path, headers=h, data=content, allow_redirects=False,
+                r = requests.put(base+path, headers=h, data=io.BytesIO(content), allow_redirects=False,
                                  timeout=(90, 90))
             except (requests.Timeout, requests.ConnectionError):
                 # The server may already have committed the object. Read before retrying.

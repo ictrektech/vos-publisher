@@ -30,7 +30,10 @@ class Cards(unittest.TestCase):
             if url not in saved:
                 self.assertNotIn(url,saved)
                 self.assertEqual(kw['headers']['If-None-Match'],'*')
-                saved[url]=kw['data']
+                request=cards.requests.Request('PUT',url,data=kw['data']).prepare()
+                self.assertNotIn('Transfer-Encoding',request.headers)
+                saved[url]=kw['data'].read()
+                self.assertEqual(int(request.headers['Content-Length']),len(saved[url]))
                 if url.endswith('model.tar.gz'):
                     raise cards.requests.ConnectionError('lost upload response')
             else:
