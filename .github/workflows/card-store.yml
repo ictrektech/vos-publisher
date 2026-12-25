@@ -1,0 +1,32 @@
+name: Check model card repository
+on: workflow_dispatch
+permissions: {}
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main'
+    environment: vos-appstore
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check repository configuration without writing
+        env:
+          ORIGIN: ${{ secrets.VOS_APPSTORE_URL }}
+          PAT: ${{ secrets.STORE_PAT }}
+        run: |
+          python3 - <<'PY'
+          import json, os, requests
+          from urllib.parse import urlsplit
+          base = os.environ['ORIGIN'].rstrip('/')
+          u = urlsplit(base)
+          assert u.hostname and u.scheme in ('http','https') and not (u.username or u.password or u.path or u.query or u.fragment)
+          item = json.loads(os.environ['PAT'])
+          print('Can create repositories:', 'asset:repository:create' in item['permissions'])
+          for name in ['apps-prod', 'model-cards-prod']:
+              r = requests.get(base + '/api/v1/repositories/' + name, timeout=15,
+                               headers={'Authorization':'Bearer '+item['token']}, allow_redirects=False)
+              j = r.json()
+              print(name, r.status_code, j.get('code'))
+              if j.get('code') == 0:
+                  d = j['data']
+                  print({k:d.get(k) for k in ['business_type','write_policy','anonymous_read','status']})
+          PY
