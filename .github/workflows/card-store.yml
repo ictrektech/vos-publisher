@@ -21,7 +21,7 @@ jobs:
           assert u.hostname and u.scheme in ('http','https') and not (u.username or u.password or u.path or u.query or u.fragment)
           item = json.loads(os.environ['PAT'])
           print('Can create repositories:', 'asset:repository:create' in item['permissions'])
-          for name in ['apps-prod', 'model-cards-prod']:
+          for name in ['apps-prod', 'model-card-prod', 'model-cards-prod']:
               r = requests.get(base + '/api/v1/repositories/' + name, timeout=15,
                                headers={'Authorization':'Bearer '+item['token']}, allow_redirects=False)
               j = r.json()
