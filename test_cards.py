@@ -31,13 +31,15 @@ class Cards(unittest.TestCase):
                 self.assertNotIn(url,saved)
                 self.assertEqual(kw['headers']['If-None-Match'],'*')
                 saved[url]=kw['data']
+                if url.endswith('model.tar.gz'):
+                    raise cards.requests.ConnectionError('lost upload response')
             else:
                 self.fail('Repeated write')
             return type('Response',(),dict(status_code=201))
         def get(url,**kw):
             return type('Response',(),dict(content=saved.get(url),status_code=200 if url in saved else 404))
         repo=dict(name=cards.REPO,status='active',anonymous_read=True,business_type='raw',write_policy='raw',object_count=0)
-        with patch.object(cards,'credential',return_value={'token':'fixture'}), patch.object(cards,'origin',return_value='http://example.invalid'), patch.object(cards,'call'), patch.object(cards.requests,'put',put), patch.object(cards,'data',return_value=repo), patch.object(cards.requests,'get',get):
+        with patch.object(cards,'credential',return_value={'token':'fixture'}), patch.object(cards,'origin',return_value='http://example.invalid'), patch.object(cards,'call'), patch.object(cards.requests,'put',put), patch.object(cards.time,'sleep'), patch.object(cards,'data',return_value=repo), patch.object(cards.requests,'get',get):
             cards.publish(entry,objects)
             self.assertTrue(list(saved)[-1].endswith('/index.yml'))
             cards.publish(entry,objects)

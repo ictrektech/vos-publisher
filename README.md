@@ -27,3 +27,5 @@ Store GET requests (including the credential probe, version lookup and package d
 Card and application publication share the vos-appstore queue and PAT preflight and renewal. Card checks run without write credentials. Review approval binds the private commit, archive name and outer SHA-256. The raw repository receives only the approved files, followed by index.yml. An ordinary application scan never approves or publishes a model card.
 
 For a new empty repository only, select initialize in Check the target. It creates index.yml and verifies its anonymous download. Leave initialize unchecked for read-only inspection.
+
+Card uploads allow 90 seconds for socket writes. After a timeout or connection loss, the publisher reads the object before retrying. Matching bytes are reused and unexpected changes stop publication.

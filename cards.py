@@ -88,7 +88,14 @@ def publish(entry, files):
                 if stored == content:
                     return
                 require(stored == expected, 'Remote content changed during retry')
-            r = requests.put(base+path, headers=h, data=content, allow_redirects=False, timeout=(10, 90))
+            # The connect timeout also bounds socket writes while sending the body.
+            try:
+                r = requests.put(base+path, headers=h, data=content, allow_redirects=False,
+                                 timeout=(90, 90))
+            except (requests.Timeout, requests.ConnectionError):
+                # The server may already have committed the object. Read before retrying.
+                print('Card PUT interrupted', path, flush=True)
+                continue
             if 200 <= r.status_code < 300:
                 require(read(path)==content, 'Readback mismatch')
                 return
