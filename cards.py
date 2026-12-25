@@ -5,6 +5,7 @@ import os
 from pathlib import PurePosixPath
 import re
 import tarfile
+import time
 
 import requests
 import yaml
@@ -79,8 +80,25 @@ def publish(entry, files):
         h = dict(headers)
         if new:
             h['If-None-Match'] = '*'
-        call('PUT',base+path,headers=h,data=content)
-        require(read(path)==content, 'Readback mismatch')
+        expected = None if new else prior
+        for delay in (0, 5, 15):
+            if delay:
+                time.sleep(delay)
+                stored = read(path)
+                if stored == content:
+                    return
+                require(stored == expected, 'Remote content changed during retry')
+            r = requests.put(base+path, headers=h, data=content, allow_redirects=False, timeout=(10, 90))
+            if 200 <= r.status_code < 300:
+                require(read(path)==content, 'Readback mismatch')
+                return
+            try:
+                code = r.json()['error']['code']
+            except (ValueError, KeyError, TypeError):
+                code = None
+            print('Card PUT', path, r.status_code, 'code', code if isinstance(code, int) else 'unknown', flush=True)
+            require(r.status_code in (502, 503, 504), 'Card upload rejected')
+        require(read(path)==content, 'Card upload not confirmed')
 
     prior = read('index.yml')
     if prior is None:

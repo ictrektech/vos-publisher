@@ -26,20 +26,33 @@ class Cards(unittest.TestCase):
             cards.inspect_card(blob,filename,'0'*64)
         entry,objects=cards.inspect_card(blob,filename,cards.digest(blob))
         saved={}
-        def call(method,url,**kw):
-            if method=='PUT':
+        def put(url,**kw):
+            if url not in saved:
                 self.assertNotIn(url,saved)
                 self.assertEqual(kw['headers']['If-None-Match'],'*')
                 saved[url]=kw['data']
+            else:
+                self.fail('Repeated write')
+            return type('Response',(),dict(status_code=201))
         def get(url,**kw):
             return type('Response',(),dict(content=saved.get(url),status_code=200 if url in saved else 404))
         repo=dict(name=cards.REPO,status='active',anonymous_read=True,business_type='raw',write_policy='raw',object_count=0)
-        with patch.object(cards,'credential',return_value={'token':'fixture'}), patch.object(cards,'origin',return_value='http://example.invalid'), patch.object(cards,'call',call), patch.object(cards,'data',return_value=repo), patch.object(cards.requests,'get',get):
+        with patch.object(cards,'credential',return_value={'token':'fixture'}), patch.object(cards,'origin',return_value='http://example.invalid'), patch.object(cards,'call'), patch.object(cards.requests,'put',put), patch.object(cards,'data',return_value=repo), patch.object(cards.requests,'get',get):
             cards.publish(entry,objects)
             self.assertTrue(list(saved)[-1].endswith('/index.yml'))
             cards.publish(entry,objects)
             with self.assertRaises(PublishError):
                 cards.publish(dict(entry,sha256='changed'),objects)
+
+    def test_uncertain_write_rechecks_bytes(self):
+        from unittest.mock import Mock
+        repo=dict(name=cards.REPO,status='active',anonymous_read=True,business_type='raw',write_policy='raw',object_count=0)
+        missing=Mock(status_code=404)
+        stored=Mock(status_code=200,content=b'other')
+        with patch.object(cards,'credential',return_value={'token':'fixture'}), patch.object(cards,'origin',return_value='http://example.invalid'), patch.object(cards,'call'), patch.object(cards,'data',return_value=repo), patch.object(cards.requests,'get',side_effect=[missing,missing,stored]), patch.object(cards.requests,'put',return_value=Mock(status_code=503)) as put, patch.object(cards.time,'sleep'):
+            with self.assertRaisesRegex(PublishError, 'Remote content changed'):
+                cards.publish({'id':'demo','version':'1'}, {'demo':b'new'})
+            put.assert_called_once()
 
     def test_traversal(self):
         with self.assertRaises(PublishError):
