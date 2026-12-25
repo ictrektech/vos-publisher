@@ -10,6 +10,39 @@ def token(days):
     return dict(token='fixture', permissions=['asset:content:manage'], expires_at=(dt.datetime.now(p.UTC)+dt.timedelta(days=days)).isoformat())
 
 
+@patch.dict(os.environ, {'VOS_APPSTORE_URL': 'https://store.invalid/'})
+@patch.object(p.time, 'sleep')
+@patch.object(p.requests, 'request')
+class StoreBackoff(unittest.TestCase):
+    def test_probe_recovers_without_replacing_token(self, request, sleep):
+        ok = Mock(status_code=200)
+        ok.json.return_value = dict(code=0, data=dict(id=p.CATALOG['V-Scheduler']))
+        request.side_effect = [Mock(status_code=c) for c in (503, 502, 504)] + [ok]
+        current = token(45)
+        with patch.dict(os.environ, STORE_PAT=json.dumps(current)), patch.object(p, 'issue') as issue:
+            self.assertEqual(p.credential(), current)
+            issue.assert_not_called()
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], [10, 20, 40])
+
+    def test_exhaustion(self, request, sleep):
+        request.return_value = Mock(status_code=503)
+        with self.assertRaisesRegex(p.PublishError, 'HTTP 503'):
+            p.probe(token(45))
+        self.assertEqual(request.call_count, 7)
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], list(p.STORE_BACKOFF))
+
+    def test_no_replay(self, request, sleep):
+        for method, url, status, error in [
+                ('POST', p.origin() + p.APPS, 503, p.PublishError),
+                ('GET', 'https://api.github.com/repos', 503, p.PublishError),
+                ('GET', p.origin() + p.APPS, 401, p.Denied),
+                ('GET', p.origin() + p.APPS, 403, p.PublishError)]:
+            request.return_value = Mock(status_code=status)
+            with self.assertRaises(error):
+                p.call(method, url)
+        sleep.assert_not_called()
+
+
 class Rotation(unittest.TestCase):
     def setUp(self):
         self.env = patch.dict(os.environ, {'WRITER':'fixture', 'STORE_PAT':json.dumps(token(45))})
@@ -150,7 +183,7 @@ class Delivery(unittest.TestCase):
             setattr(self, name, stub.start())
             self.addCleanup(stub.stop)
         wait = patch.object(p.time, 'sleep')
-        wait.start()
+        self.sleep = wait.start()
         self.addCleanup(wait.stop)
         self.origin.return_value = 'https://store.invalid'
         self.requested.return_value = ('1.2.3','digest')
@@ -179,6 +212,13 @@ class Delivery(unittest.TestCase):
         self.deliver(20407,0)
         self.upload.assert_called_once()
         self.verify.assert_called_once()
+
+    def test_upload_limit(self):
+        self.upload.side_effect = p.PublishError('HTTP 503')
+        with self.assertRaisesRegex(p.PublishError, 'Upload not confirmed'):
+            self.deliver(20407, 20407, 20407, 20407)
+        self.assertEqual(self.upload.call_count, 3)
+        self.assertEqual([c.args[0] for c in self.sleep.call_args_list], [10, 20, 40])
 
     def test_retry_only_after_missing(self):
         self.upload.side_effect = [p.PublishError('HTTP 503'),None]

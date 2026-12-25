@@ -23,6 +23,7 @@ CATALOG = json.loads(Path(__file__).with_name('sources.json').read_text())
 PUBLISH_PERMISSION = 'asset:content:manage'
 RENEW = dt.timedelta(days=7)
 UTC = dt.timezone.utc
+STORE_BACKOFF = (10, 20, 40, 80, 160, 240)
 
 
 def require(ok, message):
@@ -40,7 +41,15 @@ def origin():
 
 
 def call(method, url, **kwargs):
-    r = requests.request(method, url, allow_redirects=False, timeout=(10, 300), **kwargs)
+    # Only replay store reads. An uncertain upload must go through deliver's lookup.
+    store = os.environ.get('VOS_APPSTORE_URL', '').rstrip('/')
+    delays = STORE_BACKOFF if method == 'GET' and store and url.startswith(store + '/') else ()
+    for delay in (*delays, None):
+        r = requests.request(method, url, allow_redirects=False, timeout=(10, 300), **kwargs)
+        if r.status_code not in (502, 503, 504) or delay is None:
+            break
+        print(f'Store GET HTTP {r.status_code}. Retrying in {delay}s.', flush=True)
+        time.sleep(delay)
     if r.status_code == 401:
         raise Denied()
     require(200 <= r.status_code < 300, f'HTTP {r.status_code}')
@@ -269,7 +278,7 @@ def deliver(repo, version, context):
             if isinstance(exc, PublishError) and str(exc) not in ('HTTP 502','HTTP 503','HTTP 504'):
                 raise
             print('Transient upload failure. Checking the exact store version before retry.')
-            time.sleep(10 * (attempt+1))
+            time.sleep(STORE_BACKOFF[attempt])
     context.update(stage='核对 stable 记录和回下载内容')
     verify(item, app, actual, inner)
     if attempted and context.get('notify'):
