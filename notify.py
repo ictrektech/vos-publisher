@@ -54,6 +54,11 @@ def report(app, version, stage, exc):
             output.write(line + '\n')
 
 
+def result_file(env, name):
+    path = Path(env.get(name, ''))
+    return path.read_text().strip() if path.is_file() else ''
+
+
 def message(env):
     test = env['MODE'] == 'alert-test'
     if test:
@@ -64,17 +69,27 @@ def message(env):
         detail = path.read_text().strip() if path.exists() else ''
         if env.get('REPEATED_FAILURE') == 'true':
             detail = ''
-        product = '模型卡片' if env['MODE'] == 'cards' else 'VOS '
         success = Path(env.get('SUCCESS_FILE', ''))
         published = success.read_text().strip() if success.is_file() else ''
+        if env['MODE'] == 'cards':
+            sections = []
+            for title, body in [('上架失败', detail), ('上架成功', published),
+                                ('下架失败', result_file(env, 'REMOVE_FAILURE_FILE')),
+                                ('下架成功', result_file(env, 'REMOVED_FILE'))]:
+                if body:
+                    sections.append(f'【模型卡片{title}】\n{body}')
+            if not sections:
+                return ''
+            sections.append('https://github.com/ictrektech/vos-publisher/actions/runs/'+env['GITHUB_RUN_ID'])
+            return '\n'.join(sections)
         if not detail:
             if not published:
                 return ''
-            return (f'【{product}上架成功】\n' + published + '\nhttps://github.com/ictrektech/vos-publisher/actions/runs/'
+            return ('【VOS 上架成功】\n' + published + '\nhttps://github.com/ictrektech/vos-publisher/actions/runs/'
                     + env['GITHUB_RUN_ID'])
         if published:
             detail += '\n【已成功上架】\n' + published
-        title = f'【{product}上架失败】'
+        title = '【VOS 上架失败】'
     link = 'https://github.com/ictrektech/vos-publisher/actions/runs/' + env['GITHUB_RUN_ID']
     return f'{title}\n{detail}\n{link}'
 

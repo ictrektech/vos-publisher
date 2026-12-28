@@ -113,3 +113,16 @@ class Notifications(unittest.TestCase):
             self.assertNotIn('Invalid member',text)
             ok.unlink()
             self.assertEqual(notify.message(env),'')
+
+    def test_card_removal_messages(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            ok,bad=Path(folder)/'removed',Path(folder)/'failed'
+            env=dict(MODE='cards',FAILURE_FILE=str(Path(folder)/'unused'),GITHUB_RUN_ID='456',
+                     REMOVED_FILE=str(ok), REMOVE_FAILURE_FILE=str(bad))
+            ok.write_text('demo · 1.0.0')
+            bad.write_text('other · 2.0.0 · HTTP 503')
+            msg=notify.message(env)
+            for value in ('模型卡片下架成功','模型卡片下架失败','demo','HTTP 503','runs/456'):
+                self.assertIn(value,msg)
+            self.assertNotIn('上架',msg)
