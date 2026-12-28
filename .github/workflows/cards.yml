@@ -27,6 +27,9 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    env:
+      SUCCESS_FILE: ${{ github.workspace }}/card-success.txt
+      FAILURE_FILE: ${{ github.workspace }}/card-failures.txt
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -60,3 +63,13 @@ jobs:
           VOS_CONSOLE_PASSWORD: ${{ inputs.mode == 'publish' && secrets.VOS_CONSOLE_PASSWORD || '' }}
           STORE_PAT: ${{ inputs.mode == 'publish' && secrets.STORE_PAT || '' }}
         run: python3 cards.py
+
+      - name: Report model card publication results in Feishu
+        id: notify
+        if: ${{ !cancelled() && vars.ALERT_ENABLED == 'true' && github.run_attempt == 1 && inputs.mode == 'publish' }}
+        env:
+          MODE: cards
+          ALERT_APP_ID: ${{ secrets.FEISHU_APP_ID }}
+          ALERT_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
+          ALERT_RECEIVER: ${{ secrets.VAI_FEISHU_CHAT_ID }}
+        run: python3 notify.py

@@ -62,16 +62,19 @@ def message(env):
     else:
         path = Path(env['FAILURE_FILE'])
         detail = path.read_text().strip() if path.exists() else ''
+        if env.get('REPEATED_FAILURE') == 'true':
+            detail = ''
+        product = '模型卡片' if env['MODE'] == 'cards' else 'VOS '
         success = Path(env.get('SUCCESS_FILE', ''))
         published = success.read_text().strip() if success.is_file() else ''
         if not detail:
             if not published:
                 return ''
-            return ('【VOS 上架成功】\n' + published + '\nhttps://github.com/ictrektech/vos-publisher/actions/runs/'
+            return (f'【{product}上架成功】\n' + published + '\nhttps://github.com/ictrektech/vos-publisher/actions/runs/'
                     + env['GITHUB_RUN_ID'])
         if published:
             detail += '\n【已成功上架】\n' + published
-        title = '【VOS 上架失败】'
+        title = f'【{product}上架失败】'
     link = 'https://github.com/ictrektech/vos-publisher/actions/runs/' + env['GITHUB_RUN_ID']
     return f'{title}\n{detail}\n{link}'
 

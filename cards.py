@@ -11,7 +11,7 @@ import time
 import requests
 import yaml
 
-from notify import PublishError
+from notify import PublishError, label, reason
 from publisher import asset_bytes, auth, call, credential, data, github, origin, require
 
 REPO = 'model-card-prod'
@@ -140,6 +140,14 @@ def publish(entry, files, *, headers=None, source=None):
         require(read('index.yml')==prior,'Catalog changed during upload')
         write('index.yml',yaml.safe_dump(index,allow_unicode=True,sort_keys=False).encode(),prior is None)
     print('Verified public files and index',entry['id'],entry['version'])
+    if not matches:
+        record('SUCCESS_FILE', f"{entry['id']} · {entry['version']} · 已验证下载和索引")
+
+
+def record(target, line):
+    if os.getenv(target):
+        with open(os.environ[target], 'a', encoding='utf-8') as out:
+            out.write(line + '\n')
 
 
 def offline_objects(headers):
@@ -167,6 +175,7 @@ def scan(headers, dry_run):
         total += 1
         if key in known:
             continue
+        stage = '下载和校验离线包'
         try:
             require(0 < obj['size_bytes'] <= LIMIT and obj.get('sha256'), 'Invalid size or missing SHA-256')
             with requests.get(base+key, stream=True, timeout=60, allow_redirects=False) as response:
@@ -174,6 +183,7 @@ def scan(headers, dry_run):
                 blob = response.raw.read(obj['size_bytes']+1)
             require(len(blob) == obj['size_bytes'], 'Offline size mismatch')
             entry, files = inspect_card(blob, key.split('/')[1], obj['sha256'], uploaded=True)
+            stage = '校验版本并更新模型广场'
             del files[key]
             canonical = f"offline/model_{entry['id']}_{entry['version']}.tar"
             if canonical in known:
@@ -186,7 +196,9 @@ def scan(headers, dry_run):
                 known[canonical] = entry
         except Exception as exc:
             failed += 1
-            print('Failed', key, str(exc) if isinstance(exc, PublishError) else type(exc).__name__, flush=True)
+            print('Failed', key, reason(exc), flush=True)
+            if not dry_run:
+                record('FAILURE_FILE', f'{key} · {stage}：{reason(exc)}')
     print('Offline packages:', total, 'pending:', pending, 'failed:', failed)
     require(not failed, 'One or more offline cards failed')
 
@@ -207,4 +219,9 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except Exception as exc:
+        if os.environ['MODE'] == 'publish':
+            record('FAILURE_FILE', f"{label(os.environ['FILENAME'])} · 校验并发布审核包：{reason(exc)}")
+        raise SystemExit(reason(exc)) from None

@@ -22,6 +22,10 @@ Store GET requests (including the credential probe, version lookup and package d
 
 Upload a reviewed `model_com.ictrek.<name>_<version>.tar` directly to `model-card-prod/offline/`. The [offline publisher](https://github.com/ictrektech/vos-publisher/actions/workflows/offline.yml) scans every five minutes subject to Actions scheduling delays. No GitHub dispatch is required. The short `model_com.ictrek.<name>.tar` form also works, with the version taken from the inner manifest. Prefer versioned names so scans can skip indexed packages without downloading them. Use a new version and filename for updates. Removing an index entry alone will cause its offline package to be published again.
 
+The upload is immediately visible in model-card-prod. The raw store does not dispatch GitHub workflows on upload. To request indexing immediately after a successful upload, run `gh workflow run offline.yml -R ictrektech/vos-publisher --ref main -f dry_run=false` with Actions write access. This processes all pending cards. The private review workflow below also publishes directly without waiting for a scan.
+
+With `ALERT_ENABLED=true`, both publication paths report new verified cards and card-specific failures to the VAI Feishu group. Mixed results include both lists and an Actions link. Previews, checks, idle scans, unchanged indexed versions and Actions reruns stay silent. Identical offline failure batches are suppressed while their Actions cache entry exists. Infrastructure failures before identifying a card remain in Actions.
+
 **Write access to offline/ grants public publication authority.** Restrict writes to trusted release maintainers. Review licenses, scripts and deployment before uploading. Uploaded files are public immediately. The scanner checks repository SHA-256, archive layout, identity and lifecycle scripts without executing package code. It writes missing immutable files and updates index.yml last. Inspect failed runs and correct rejected uploads. Manual runs default to preview. Set repository variable OFFLINE_CARDS_DISABLED=true to pause scanning.
 
 ### Alternative private review workflow

@@ -93,7 +93,9 @@ class Cards(unittest.TestCase):
             saved[url]=kw['data'].read()
             return Mock(status_code=201)
         with patch.object(cards,'origin',return_value='https://example.invalid'), patch.object(cards,'call',api), patch.object(cards,'data',lambda x:x), patch.object(cards.requests,'get',get), patch.object(cards.requests,'put',put):
+            recorder = self.enterContext(patch.object(cards,'record'))
             cards.scan({},True)
+            recorder.assert_not_called()
             self.assertEqual(writes,[])
             cards.scan({},False)
             self.assertEqual(writes,['meta/com.ictrek.demo/1.0.0/manifest.yaml','models/com.ictrek.demo/1.0.0/model.tar.gz','index.yml'])
@@ -109,3 +111,6 @@ class Cards(unittest.TestCase):
             with self.assertRaises(PublishError):
                 cards.scan({},False)
             self.assertEqual(len(writes),3)
+            self.assertEqual([c.args[0] for c in recorder.call_args_list], ['SUCCESS_FILE','FAILURE_FILE'])
+            self.assertIn('com.ictrek.demo · 1.0.0',recorder.call_args_list[0].args[1])
+            self.assertIn('digest',recorder.call_args_list[1].args[1])

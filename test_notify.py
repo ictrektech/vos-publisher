@@ -86,3 +86,30 @@ class Notifications(unittest.TestCase):
         self.assertFalse(publisher.new_build(rel))
         rel['assets'][0]['created_at'] = '2026-12-24T00:00:00Z'
         self.assertTrue(publisher.new_build(rel))
+
+    @patch('notify.requests.post')
+    def test_card_results_and_repeated_failure(self, post):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            ok, bad = Path(folder)/'ok', Path(folder)/'bad'
+            env = dict(MODE='cards', SUCCESS_FILE=str(ok), FAILURE_FILE=str(bad),
+                       GITHUB_RUN_ID='456', GITHUB_RUN_ATTEMPT='1', ALERT_RECEIVER='oc_group',
+                       ALERT_APP_ID='fixture', ALERT_APP_SECRET='fixture')
+            notify.send(env)
+            post.assert_not_called()
+            bad.write_text('offline/model_com.ictrek.demo.tar · 下载和校验离线包：Invalid member')
+            self.assertIn('模型卡片上架失败', notify.message(env))
+            ok.write_text('com.ictrek.good · 1.0.1')
+            mixed = notify.message(env)
+            for item in ('com.ictrek.demo','Invalid member','com.ictrek.good','runs/456'):
+                self.assertIn(item, mixed)
+            env['REPEATED_FAILURE']='true'
+            post.return_value.status_code=200
+            post.return_value.json.side_effect=[{'code':0,'tenant_access_token':'fixture'},
+                                                 {'code':0,'data':{'message_id':'ok'}}]
+            notify.send(env)
+            text=json.loads(post.call_args.kwargs['json']['content'])['text']
+            self.assertIn('模型卡片上架成功',text)
+            self.assertNotIn('Invalid member',text)
+            ok.unlink()
+            self.assertEqual(notify.message(env),'')
