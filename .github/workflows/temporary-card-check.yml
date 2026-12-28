@@ -1,0 +1,53 @@
+name: Temporary card fixture lifecycle
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [upload, remove, cleanup]
+        required: true
+permissions: {}
+concurrency:
+  group: vos-appstore
+  queue: max
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: vos-appstore
+    timeout-minutes: 4
+    steps:
+      - name: Modify only byte-matched verification fixtures
+        env:
+          PAT: ${{ secrets.STORE_PAT }}
+          ORIGIN: ${{ secrets.VOS_APPSTORE_URL }}
+          OP: ${{ inputs.operation }}
+        run: |
+          python3 - <<'PY'
+          import os,base64,zlib,json,hashlib,requests,yaml
+          fixtures={'offline/model_com.ictrek.sync-check-repo-20261228_0.0.1.tar': '3a4c463c6c90b4ed457a4f112d87c9e9d5161c8a81ec38fdf06924c1d4852811', 'models/com.ictrek.sync-check-repo-20261228/0.0.1/model.tar.gz': '0729c27d01038e7222d1d122b3ae8d873218ecb895547f0bd66e14c914594929', 'meta/com.ictrek.sync-check-repo-20261228/0.0.1/manifest.yaml': 'a4b385c8e759d0ac9b4ab23737b2aac59b85a32536100bab412e705087e0f94a', 'offline/model_com.ictrek.sync-check-prod-20261228_0.0.1.tar': 'f6f2170b4b575ec2584040dbecdb50df642b83d4bf3c9b50ceff0297acc93d17', 'models/com.ictrek.sync-check-prod-20261228/0.0.1/model.tar.gz': 'ca950f2ca7002a3825443526c5a3bb0556d8474749549b16d27460f8de6b8ccb', 'meta/com.ictrek.sync-check-prod-20261228/0.0.1/manifest.yaml': '2154e8ccb74fc92f26f66aee1e2fe02c15e990d4b1831a8e472efb21fe00e2ce'}
+          prod='offline/model_com.ictrek.sync-check-prod-20261228_0.0.1.tar'
+          blob=zlib.decompress(base64.b64decode('eJzt1LFu00AcBvCwIb8Eh1iCRBzbtQLyyl4xsKEO7vmSnGr7Ip9b4YqhpapaklSqGJhKpW5ROiAxQCWCeAF2HqCxaaaIJyjnmEpVBsqAA8P3W3w+2/fd2f9zIDzm67Eb6a3NSkkMpWHbs6Myd7Rsw3p41Vf0m4ZlmBVilDWh69alWryKX0TWf+hO73bRuLxVqV5+C9yQN5mM9cQN/JIif18O+bWl+XKwbQvlsAjccwgVgc5pHLE1XSYhrdE2o2u1TiS8mmVYDdOyHmkbLJJchA4xdEM3tdANmKMRstmuPV52yMXeMO0Oxmfd7PjDZNi/eLc9He3nA0xH6uRj2vsy2Rl8//x+OnqlHmJqmCfrqz6nbqzGJLGqP1LNb39APEFCEROPdXyR3Nc8JmnEO/lt1+LGn3aLlCIxfd0fn/VUQ6VlR8O0v5senmaDk/S4d761nb3dmewdZPtvsqODtHtyvvXy1xSesqAjIjdKiFocb17NRoR+opNlQXjYZBELKSOSRRucMl0L8p/nn70wNRpriShxyLMVLXZbUjXyha5oPHBbTM76fbX3aEL92bvMCzF2SLFgWZ+d6rKtlfr959PKyLhp/xuWObf/lQb2/yLcu1tf5WFdlRl7zmNillttAAAAAAAAAAAAAAAAAAAAAPC3/fj6Qlaq/3oWAAAAAAAAAAAAAAAAAAAAAAAAcKOfaYjx6A=='))
+          headers={'Authorization':'Bearer '+json.loads(os.environ['PAT'])['token']}
+          origin=os.environ['ORIGIN'].rstrip('/')
+          base=origin+'/repository/model-card-prod/'
+          def read(key):
+              r=requests.get(base+key,allow_redirects=False,timeout=20)
+              if r.status_code==404:return None
+              assert r.status_code==200
+              if key in fixtures:assert hashlib.sha256(r.content).hexdigest()==fixtures[key]
+              return r.content
+          op=os.environ['OP']
+          if op=='upload':
+              assert read(prod) is None and hashlib.sha256(blob).hexdigest()==fixtures[prod]
+              r=requests.put(base+prod,data=blob,headers={**headers,'If-None-Match':'*'},allow_redirects=False,timeout=30)
+              assert 200<=r.status_code<300 and read(prod)==blob
+          else:
+              if op=='cleanup':
+                  assert all('sync-check-' not in m['id'] for m in yaml.safe_load(read('index.yml'))['models'])
+              for k in (fixtures if op=='cleanup' else [prod]):
+                  if read(k) is None:continue
+                  r=requests.delete(origin+'/api/v1/repositories/model-card-prod/objects',params={'key':k,'recursive':'false'},headers=headers,allow_redirects=False,timeout=30)
+                  assert r.status_code==200 and r.json()['code']==0 and read(k) is None, r.status_code
+          print('Fixture operation verified',op)
+          PY
