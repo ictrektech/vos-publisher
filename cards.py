@@ -120,7 +120,7 @@ def store(headers):
     return repo, read, write
 
 
-def publish(entry, files, *, headers=None, source=None):
+def publish(entry, files, *, headers=None, source=None, raw=None):
     repo, read, write = store(headers)
     prior = read('index.yml')
     if prior is None:
@@ -142,8 +142,17 @@ def publish(entry, files, *, headers=None, source=None):
         if source:
             require(github_tree().get(source['path'], {}).get('sha') == source['sha'],
                     'Source changed during publication')
+        if raw:
+            meta = data(call('GET', origin()+'/api/v1/repositories/'+REPO+'/objects/meta',
+                             headers=headers, params={'key':raw['key']}))
+            require(meta.get('sha256') == raw['sha256'], 'Offline upload changed during publication')
         if not matches:
             index['models'].append(entry)
+            hold = index.get('x-offline-hold', {}).pop(entry['package'], None)
+            if hold and raw and hold.get('github'):
+                entry['x-github-offline'] = hold['github']
+            if not index.get('x-offline-hold'):
+                index.pop('x-offline-hold', None)
         if source:
             (matches or [entry])[0]['x-github-offline'] = source
         require(read('index.yml')==prior,'Catalog changed during upload')
@@ -194,21 +203,54 @@ def identity(entry):
     return entry['id'], entry['version']
 
 
-def delist(headers, missing, first):
+def canonical(entry):
+    return f"offline/model_{entry['id']}_{entry['version']}.tar"
+
+
+def reconcile_missing(headers, missing, stale, first, *, raw=False):
+    if not missing and not stale:
+        return
+    try:
+        delist(headers, missing, stale, first, raw=raw)
+    except Exception as exc:
+        for m in missing:
+            record('REMOVE_FAILURE_FILE', ' · '.join(identity(m))+' · '+reason(exc))
+        raise
+
+
+def delist(headers, missing, stale, first, *, raw):
     print('Checking missing sources again after 30 seconds:', len(missing), flush=True)
     time.sleep(30)
     repo, read, write = store(headers)
     prior = read('index.yml')
     index = yaml.safe_load(prior)
     require(index['kind']=='ModelIndex' and isinstance(index['models'], list), 'Invalid catalog')
-    # Any concurrent change to the offline tree cancels this decision. The next
-    # push runs a fresh reconciliation against the latest main branch.
-    if github_tree() != first:
+    second = raw_tree(headers) if raw else github_tree()
+    if second != first:
         print('Offline tree changed, canceling removals')
         return
+    if raw:
+        # A stale directory response alone must never withdraw a live package.
+        for m in missing:
+            for key in (canonical(m), f"offline/model_{m['id']}.tar"):
+                if key not in second:
+                    r = requests.head(origin()+'/repository/'+REPO+'/'+key,
+                                      timeout=30, allow_redirects=False)
+                    require(r.status_code==404, 'Missing package not confirmed by direct lookup')
     remove = [m for m in index['models'] if m in missing]
     require(len(remove)==len(missing), 'Catalog changed before delisting')
     index['models'] = [m for m in index['models'] if m not in remove]
+    # Store the other source in the same write so it cannot undo a removal.
+    holds = index.setdefault('x-offline-hold', {})
+    for package in stale:
+        holds.pop(package, None)
+    for m in remove:
+        if not raw:
+            holds[m['package']] = {'raw':canonical(m)}
+        elif m.get('x-github-offline'):
+            holds[m['package']] = {'github':m['x-github-offline']}
+    if not holds:
+        del index['x-offline-hold']
     require(read('index.yml')==prior, 'Catalog changed during delisting')
     write('index.yml',yaml.safe_dump(index, allow_unicode=True, sort_keys=False).encode(),False,prior)
     for entry in remove:
@@ -222,10 +264,14 @@ def scan(headers, dry_run):
     require(index['kind']=='ModelIndex' and isinstance(index['models'], list), 'Invalid catalog')
     managed = [m for m in index['models'] if 'x-github-offline' in m]
     known = {(m['x-github-offline']['path'], m['x-github-offline']['sha']):m for m in managed}
+    blocked = {k:v['github'] for k,v in index.get('x-offline-hold',{}).items() if 'github' in v}
+    stale = [k for k,v in blocked.items() if v['path'] not in tree]
     seen = set()
     failed = pending = 0
     for path, item in tree.items():
         try:
+            if dict(path=path,sha=item['sha']) in blocked.values():
+                continue
             previous = known.get((path,item['sha']))
             if previous:
                 seen.add(identity(previous))
@@ -244,18 +290,90 @@ def scan(headers, dry_run):
                 record('FAILURE_FILE', f'{path} · 校验或发布：{reason(exc)}')
     missing = [m for m in managed if identity(m) not in seen]
     print('GitHub offline packages:',len(tree),'pending:',pending,'failed:',failed,'missing:',len(missing))
-    if missing and not dry_run:
+    if not dry_run and not failed:
+        reconcile_missing(headers, missing, stale, tree)
+    require(not failed, 'One or more offline cards failed')
+
+
+def offline_objects(headers):
+    page = 1
+    keys = set()
+    total = None
+    while True:
+        listing = data(call('GET', origin()+'/api/v1/repositories/'+REPO+'/objects',
+                            headers=headers, params={'prefix':'offline/', 'page_num':page, 'page_size':100}))
+        require(listing['page_num'] == page, 'Wrong listing page')
+        if total is None:
+            total = listing['total']
+        require(total == listing['total'], 'Listing changed during pagination')
+        for obj in listing['data']:
+            require(obj['key'] not in keys, 'Duplicate object in listing')
+            keys.add(obj['key'])
+            if obj['kind'] == 'file' and re.fullmatch(r'offline/model_com[.]ictrek[.][a-zA-Z0-9._-]+[.]tar', obj['key']):
+                yield obj
+        if page >= listing['pages']:
+            require(len(keys)==total, 'Incomplete object listing')
+            return
+        page += 1
+
+
+def raw_tree(headers):
+    return {obj['key']:obj for obj in offline_objects(headers)}
+
+
+def raw_scan(headers, dry_run):
+    base = origin()+'/repository/'+REPO+'/'
+    index = yaml.safe_load(call('GET', base+'index.yml').content)
+    require(index['kind']=='ModelIndex' and isinstance(index['models'], list), 'Invalid catalog')
+    known = {canonical(m):m for m in index['models']}
+    blocked = {k:v['raw'] for k,v in index.get('x-offline-hold',{}).items() if 'raw' in v}
+    tree = raw_tree(headers)
+    stale = [k for k,v in blocked.items() if v not in tree]
+    seen = set(tree)
+    total = pending = failed = 0
+    for obj in tree.values():
+        key = obj['key']
+        total += 1
+        if key in known or key in blocked.values():
+            continue
+        stage = '下载和校验离线包'
         try:
-            require(not failed, 'Incomplete scan, delisting skipped')
-            delist(headers, missing, tree)
+            require(0 < obj['size_bytes'] <= LIMIT and obj.get('sha256'), 'Invalid size or missing SHA-256')
+            with requests.get(base+key, stream=True, timeout=60, allow_redirects=False) as response:
+                require(response.status_code == 200, 'Offline download failed')
+                blob = response.raw.read(obj['size_bytes']+1)
+            require(len(blob) == obj['size_bytes'], 'Offline size mismatch')
+            entry, files = inspect_card(blob, key.split('/')[1], obj['sha256'], uploaded=True)
+            stage = '校验版本并更新模型广场'
+            del files[key]
+            name = canonical(entry)
+            seen.add(name)
+            if entry['package'] in blocked:
+                continue
+            if name in known:
+                require({k:v for k,v in known[name].items() if k != 'x-github-offline'} == entry, 'Version already published with different content')
+                continue
+            pending += 1
+            print('Pending', key, obj['sha256'], flush=True)
+            if not dry_run:
+                publish(entry, files, headers=headers, raw=obj)
+                known[name] = entry
         except Exception as exc:
-            for m in missing:
-                record('REMOVE_FAILURE_FILE', ' · '.join(identity(m))+' · '+reason(exc))
-            raise
+            failed += 1
+            print('Failed', key, reason(exc), flush=True)
+            if not dry_run:
+                record('FAILURE_FILE', f'{key} · {stage}：{reason(exc)}')
+    missing = [m for m in index['models'] if canonical(m) not in seen]
+    print('Offline packages:', total, 'pending:', pending, 'failed:', failed, 'missing:', len(missing))
+    if not dry_run and not failed:
+        reconcile_missing(headers, missing, stale, tree, raw=True)
     require(not failed, 'One or more offline cards failed')
 
 
 def main():
+    if os.environ['MODE'] in ('raw-preview','raw-scan'):
+        raw_scan(auth(json.loads(os.environ['STORE_PAT'])), os.environ['MODE']=='raw-preview')
+        return
     if os.environ['MODE'] in ('preview', 'scan'):
         scan(auth(json.loads(os.environ['STORE_PAT'])), os.environ['MODE']=='preview')
         return

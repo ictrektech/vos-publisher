@@ -1,0 +1,63 @@
+name: Sync model-card-prod offline uploads and removals
+on:
+  schedule:
+    - cron: '2-59/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Inspect pending packages without publishing
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: vos-appstore
+  queue: max
+jobs:
+  scan:
+    if: github.ref == 'refs/heads/main' && vars.OFFLINE_CARDS_DISABLED != 'true'
+    environment: vos-appstore
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUCCESS_FILE: ${{ github.workspace }}/card-success.txt
+      FAILURE_FILE: ${{ github.workspace }}/card-failures.txt
+      REMOVED_FILE: ${{ github.workspace }}/card-removed.txt
+      REMOVE_FAILURE_FILE: ${{ github.workspace }}/card-remove-failures.txt
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Check offline uploads and update the catalog
+        env:
+          VOS_APPSTORE_URL: ${{ secrets.VOS_APPSTORE_URL }}
+          STORE_PAT: ${{ secrets.STORE_PAT }}
+          MODE: ${{ inputs.dry_run && 'raw-preview' || 'raw-scan' }}
+        run: python3 cards.py
+
+      - name: Check whether this batch of failures was already reported
+        id: previous
+        if: ${{ !cancelled() && vars.ALERT_ENABLED == 'true' && github.run_attempt == 1 && !inputs.dry_run && hashFiles('card-failures.txt', 'card-remove-failures.txt') != '' }}
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: card-*failures.txt
+          key: card-failure-${{ hashFiles('card-failures.txt', 'card-remove-failures.txt') }}
+          lookup-only: true
+
+      - name: Report model card publication results in Feishu
+        id: notify
+        if: ${{ !cancelled() && vars.ALERT_ENABLED == 'true' && github.run_attempt == 1 && !inputs.dry_run }}
+        env:
+          MODE: cards
+          ALERT_APP_ID: ${{ secrets.FEISHU_APP_ID }}
+          ALERT_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
+          ALERT_RECEIVER: ${{ secrets.VAI_FEISHU_CHAT_ID }}
+          REPEATED_FAILURE: ${{ steps.previous.outputs.cache-hit }}
+        run: python3 notify.py
+
+      - name: Remember failures after Feishu accepts the message
+        if: ${{ !cancelled() && steps.notify.outcome == 'success' && steps.previous.outputs.cache-hit != 'true' && hashFiles('card-failures.txt', 'card-remove-failures.txt') != '' }}
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: card-*failures.txt
+          key: card-failure-${{ hashFiles('card-failures.txt', 'card-remove-failures.txt') }}

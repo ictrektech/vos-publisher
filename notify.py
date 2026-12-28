@@ -74,7 +74,7 @@ def message(env):
         if env['MODE'] == 'cards':
             sections = []
             for title, body in [('上架失败', detail), ('上架成功', published),
-                                ('下架失败', result_file(env, 'REMOVE_FAILURE_FILE')),
+                                ('下架失败', '' if env.get('REPEATED_FAILURE') == 'true' else result_file(env, 'REMOVE_FAILURE_FILE')),
                                 ('下架成功', result_file(env, 'REMOVED_FILE'))]:
                 if body:
                     sections.append(f'【模型卡片{title}】\n{body}')
