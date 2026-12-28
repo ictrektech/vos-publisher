@@ -1,6 +1,7 @@
-"""Publish one explicitly reviewed private candidate without executing its contents."""
+"""Publish reviewed candidates or trusted offline uploads without executing its contents."""
 import hashlib
 import io
+import json
 import os
 from pathlib import PurePosixPath
 import re
@@ -10,6 +11,7 @@ import time
 import requests
 import yaml
 
+from notify import PublishError
 from publisher import asset_bytes, auth, call, credential, data, github, origin, require
 
 REPO = 'model-card-prod'
@@ -40,7 +42,7 @@ def unpack(blob, outer=False):
     return files
 
 
-def inspect_card(offline, filename, expected):
+def inspect_card(offline, filename, expected, *, uploaded=False):
     require(digest(offline) == expected, 'Review digest does not match')
     package = unpack(offline, True)['model.tar.gz']
     files = unpack(package)
@@ -50,21 +52,27 @@ def inspect_card(offline, filename, expected):
     key, ver = m['id'], m['version']
     require(re.fullmatch(r'com\.ictrek\.[a-zA-Z0-9._-]+', key) and
             re.fullmatch(r'\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?', ver) and
-            filename == f'model_{key}_{ver}.tar', 'Invalid release identity')
+            (filename == f'model_{key}_{ver}.tar' or (uploaded and filename == f'model_{key}.tar')), 'Invalid release identity')
     require(m['name'] and m['model'] and m['lifecycle'], 'Incomplete manifest')
     for script in m['lifecycle'].values():
         name = script.removeprefix('./')
         require(name.startswith('scripts/') and name in files, 'Missing script')
     entry = {k:m[k] for k in ('name','description','id','version','category','tags','model','images') if k in m}
+    require(isinstance(entry['model'], str) and isinstance(entry.get('images', []), list)
+            and all(isinstance(entry.get(k, []), list) and
+                    all(isinstance(v, str) for v in entry.get(k, [])) for k in ('category', 'tags')),
+            'Invalid catalog field types')
+    json.dumps(entry, allow_nan=False)
     entry.update(manifest=f'meta/{key}/{ver}/manifest.yaml', package=f'models/{key}/{ver}/model.tar.gz',
                  sha256=digest(package))
     entry['size-bytes'] = len(package)
     return entry, {entry['manifest']:manifest, entry['package']:package, 'offline/'+filename:offline}
 
 
-def publish(entry, files):
+def publish(entry, files, *, headers=None, source=None):
     base = origin() + '/repository/' + REPO + '/'
-    headers = auth(credential())
+    if headers is None:
+        headers = auth(credential())
     repo = data(call('GET', origin()+'/api/v1/repositories/'+REPO, headers=headers))
     require(repo['name']==REPO and repo['status']=='active' and repo['anonymous_read'] and
             repo['business_type']==repo['write_policy']=='raw', 'Expected active public raw repository')
@@ -124,13 +132,69 @@ def publish(entry, files):
         else:
             require(stored==content, 'Immutable file conflict')
     if not matches:
+        if source:
+            meta = data(call('GET', origin()+'/api/v1/repositories/'+REPO+'/objects/meta',
+                             headers=headers, params={'key':source['key']}))
+            require(meta.get('sha256') == source['sha256'], 'Offline upload changed during publication')
         index['models'].append(entry)
         require(read('index.yml')==prior,'Catalog changed during upload')
         write('index.yml',yaml.safe_dump(index,allow_unicode=True,sort_keys=False).encode(),prior is None)
     print('Verified public files and index',entry['id'],entry['version'])
 
 
+def offline_objects(headers):
+    page = 1
+    while True:
+        listing = data(call('GET', origin()+'/api/v1/repositories/'+REPO+'/objects',
+                            headers=headers, params={'prefix':'offline/', 'page_num':page, 'page_size':100}))
+        require(listing['page_num'] == page, 'Wrong listing page')
+        for obj in listing['data']:
+            if obj['kind'] == 'file' and re.fullmatch(r'offline/model_com[.]ictrek[.][a-zA-Z0-9._-]+[.]tar', obj['key']):
+                yield obj
+        if page >= listing['pages']:
+            return
+        page += 1
+
+
+def scan(headers, dry_run):
+    base = origin()+'/repository/'+REPO+'/'
+    index = yaml.safe_load(call('GET', base+'index.yml').content)
+    require(index['kind']=='ModelIndex' and isinstance(index['models'], list), 'Invalid catalog')
+    known = {f"offline/model_{m['id']}_{m['version']}.tar":m for m in index['models']}
+    total = pending = failed = 0
+    for obj in offline_objects(headers):
+        key = obj['key']
+        total += 1
+        if key in known:
+            continue
+        try:
+            require(0 < obj['size_bytes'] <= LIMIT and obj.get('sha256'), 'Invalid size or missing SHA-256')
+            with requests.get(base+key, stream=True, timeout=60, allow_redirects=False) as response:
+                require(response.status_code == 200, 'Offline download failed')
+                blob = response.raw.read(obj['size_bytes']+1)
+            require(len(blob) == obj['size_bytes'], 'Offline size mismatch')
+            entry, files = inspect_card(blob, key.split('/')[1], obj['sha256'], uploaded=True)
+            del files[key]
+            canonical = f"offline/model_{entry['id']}_{entry['version']}.tar"
+            if canonical in known:
+                require(known[canonical] == entry, 'Version already published with different content')
+                continue
+            pending += 1
+            print('Pending', key, obj['sha256'], flush=True)
+            if not dry_run:
+                publish(entry, files, headers=headers, source=obj)
+                known[canonical] = entry
+        except Exception as exc:
+            failed += 1
+            print('Failed', key, str(exc) if isinstance(exc, PublishError) else type(exc).__name__, flush=True)
+    print('Offline packages:', total, 'pending:', pending, 'failed:', failed)
+    require(not failed, 'One or more offline cards failed')
+
+
 def main():
+    if os.environ['MODE'] in ('preview', 'scan'):
+        scan(auth(json.loads(os.environ['STORE_PAT'])), os.environ['MODE']=='preview')
+        return
     commit, filename, sha = (os.environ[k] for k in ('COMMIT','FILENAME','DIGEST'))
     require(re.fullmatch('[a-f0-9]{40}',commit) and re.fullmatch('[a-f0-9]{64}',sha),'Invalid commit or digest')
     release = call('GET',f'https://api.github.com/repos/ictrektech/{SOURCE}/releases/tags/review-{commit}',headers=github()).json()

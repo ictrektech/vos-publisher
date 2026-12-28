@@ -20,6 +20,12 @@ Store GET requests (including the credential probe, version lookup and package d
 
 ## Model cards
 
+Upload a reviewed `model_com.ictrek.<name>_<version>.tar` directly to `model-card-prod/offline/`. The [offline publisher](https://github.com/ictrektech/vos-publisher/actions/workflows/offline.yml) scans every five minutes subject to Actions scheduling delays. No GitHub dispatch is required. The short `model_com.ictrek.<name>.tar` form also works, with the version taken from the inner manifest. Prefer versioned names so scans can skip indexed packages without downloading them. Use a new version and filename for updates. Removing an index entry alone will cause its offline package to be published again.
+
+**Write access to offline/ grants public publication authority.** Restrict writes to trusted release maintainers. Review licenses, scripts and deployment before uploading. Uploaded files are public immediately. The scanner checks repository SHA-256, archive layout, identity and lifecycle scripts without executing package code. It writes missing immutable files and updates index.yml last. Inspect failed runs and correct rejected uploads. Manual runs default to preview. Set repository variable OFFLINE_CARDS_DISABLED=true to pause scanning.
+
+### Alternative private review workflow
+
 [Check the target](https://github.com/ictrektech/vos-publisher/actions/workflows/card-store.yml) using the existing content PAT. An asset administrator provisions an active raw repository named model-card-prod with anonymous downloads, authenticated writes and a dedicated read-only download route. Never grant repository creation to the publisher. Allow only this workflow to modify the index. Keep the appstore repository separate.
 
 [Review and publish one model card](https://github.com/ictrektech/vos-publisher/actions/workflows/cards.yml) loads a private review candidate from modelinfer-cards. Run check on main with the full reviewed main commit, model_*.tar filename and approved outer SHA-256. Only a maintainer who has verified the source, licenses, scripts, binary contents and deployment should select publish with these exact values. That action makes the card public. It writes immutable package files before updating index.yml and checks downloads. No card code runs in the publisher. On a first-upload interruption, inspect any orphaned files and restore a valid catalog before retrying. Never reuse a version for changed content.

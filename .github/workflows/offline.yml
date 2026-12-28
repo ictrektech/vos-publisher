@@ -1,0 +1,31 @@
+name: Publish offline model cards
+on:
+  schedule:
+    - cron: '2-59/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Inspect pending packages without publishing
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: vos-appstore
+  queue: max
+jobs:
+  scan:
+    if: github.ref == 'refs/heads/main' && vars.OFFLINE_CARDS_DISABLED != 'true'
+    environment: vos-appstore
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Check offline uploads and update the catalog
+        env:
+          VOS_APPSTORE_URL: ${{ secrets.VOS_APPSTORE_URL }}
+          STORE_PAT: ${{ secrets.STORE_PAT }}
+          MODE: ${{ inputs.dry_run && 'preview' || 'scan' }}
+        run: python3 cards.py

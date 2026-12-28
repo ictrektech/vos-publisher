@@ -62,3 +62,50 @@ class Cards(unittest.TestCase):
     def test_traversal(self):
         with self.assertRaises(PublishError):
             cards.unpack(archive({'scripts/../out':b'x'},'w:gz'))
+
+    def test_offline_scan_and_retry(self):
+        from unittest.mock import Mock
+        manifest=b'id: com.ictrek.demo\nversion: 1.0.0\nname: Demo\nmodel: Demo\nlifecycle: {start: scripts/start.sh}'
+        package=archive({'manifest.yaml':manifest,'scripts/start.sh':b'exit 1'},'w:gz')
+        blob=archive({'model.tar.gz':package},'w')
+        key='offline/model_com.ictrek.demo_1.0.0.tar'
+        obj=dict(key=key,kind='file',size_bytes=len(blob),sha256=cards.digest(blob))
+        repo=dict(name=cards.REPO,status='active',anonymous_read=True,business_type='raw',write_policy='raw')
+        base='https://example.invalid/repository/'+cards.REPO+'/'
+        saved={base+key:blob,base+'index.yml':b'kind: ModelIndex\nmodels: []'}
+        writes=[]
+        def api(method,url,**kw):
+            if url.endswith('/objects'):
+                page=kw['params']['page_num']
+                return dict(page_num=page,pages=2,data=[obj] if page==2 else [dict(obj,key='offline/sub/x.tar')])
+            if url.endswith('/objects/meta'):
+                return obj
+            if url.endswith('index.yml'):
+                return Mock(content=saved[url])
+            return repo
+        def get(url,**kw):
+            r=cards.requests.Response()
+            r.status_code=200 if url in saved else 404
+            r.raw=io.BytesIO(saved.get(url,b''))
+            return r
+        def put(url,**kw):
+            writes.append(url[len(base):])
+            saved[url]=kw['data'].read()
+            return Mock(status_code=201)
+        with patch.object(cards,'origin',return_value='https://example.invalid'), patch.object(cards,'call',api), patch.object(cards,'data',lambda x:x), patch.object(cards.requests,'get',get), patch.object(cards.requests,'put',put):
+            cards.scan({},True)
+            self.assertEqual(writes,[])
+            cards.scan({},False)
+            self.assertEqual(writes,['meta/com.ictrek.demo/1.0.0/manifest.yaml','models/com.ictrek.demo/1.0.0/model.tar.gz','index.yml'])
+            self.assertEqual(saved[base+writes[0]],manifest)
+            self.assertEqual(saved[base+writes[1]],package)
+            self.assertEqual(cards.yaml.safe_load(saved[base+'index.yml'])['models'][0]['sha256'],cards.digest(package))
+            del saved[base+key]
+            cards.scan({},False)
+            obj['key']='offline/model_com.ictrek.demo.tar'
+            saved[base+obj['key']]=blob
+            cards.scan({},False)
+            obj['sha256']='0'*64
+            with self.assertRaises(PublishError):
+                cards.scan({},False)
+            self.assertEqual(len(writes),3)
