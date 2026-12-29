@@ -222,3 +222,45 @@ class Cards(unittest.TestCase):
         with patch.object(cards,'call'), patch.object(cards,'origin',return_value='https://example.invalid'), patch.object(cards,'data',return_value=dict(page_num=1,pages=1,total=1,data=[])):
             with self.assertRaises(PublishError):
                 cards.raw_tree({})
+
+    def test_packager_directories_and_links(self):
+        def packed(name, kind):
+            stream=io.BytesIO()
+            with tarfile.open(fileobj=stream,mode='w') as tar:
+                item=tarfile.TarInfo(name)
+                item.type=kind
+                tar.addfile(item)
+            return stream.getvalue()
+        for name in ('assets','assets/arm64','assets/amd64'):
+            self.assertEqual(cards.unpack(packed(name,tarfile.DIRTYPE),True),{})
+        for name,kind in [('assets/../out',tarfile.DIRTYPE),('assets',tarfile.SYMTYPE),
+                          ('assets/bin',tarfile.DIRTYPE),('model.tar.gz',tarfile.LNKTYPE)]:
+            with self.assertRaises(PublishError):
+                cards.unpack(packed(name,kind),True)
+
+    def test_repacked_card_preserves_original_bytes(self):
+        original=archive({'manifest.yaml':b'demo','scripts/start.sh':b'original'},'w:gz')
+        repacked=archive({'scripts/start.sh':b'original','manifest.yaml':b'demo'},'w:gz')
+        self.assertNotEqual(original,repacked)
+        entry=dict(id='com.ictrek.demo', version='1.0.0', package='package')
+        key=cards.canonical(entry)
+        old={'package':original,key:archive({'model.tar.gz':original},'w')}
+        incoming={'package':repacked,key:archive({'model.tar.gz':repacked},'w')}
+        existing=dict(sha256=cards.digest(original))
+        cards.reconcile_existing(existing,entry,incoming,old.get)
+        self.assertEqual(incoming,old)
+        self.assertEqual(entry['sha256'],existing['sha256'])
+        incoming['package']=archive({'manifest.yaml':b'demo','scripts/start.sh':b'changed'},'w:gz')
+        with self.assertRaises(cards.VersionConflict):
+            cards.reconcile_existing(existing,entry,incoming,old.get)
+
+    def test_conflict_does_not_block_other_removals(self):
+        from unittest.mock import Mock
+        old=dict(id='com.ictrek.old', version='1.0.0', **{'x-github-offline':dict(path='old',sha='a')})
+        other=dict(id='com.ictrek.other',version='1.0.0')
+        tree={'new':dict(sha='b')}
+        index=cards.yaml.safe_dump(dict(kind='ModelIndex',models=[old]))
+        with patch.object(cards,'github_tree',return_value=tree), patch.object(cards,'origin',return_value='https://example.invalid'), patch.object(cards,'call',return_value=Mock(content=index)), patch.object(cards,'download_card',return_value=(other,{})), patch.object(cards,'publish',side_effect=cards.VersionConflict('Conflict')), patch.object(cards,'record') as record, patch.object(cards,'delist') as remove:
+            cards.scan({},False)
+            self.assertEqual(record.call_args.args[0],'FAILURE_FILE')
+            remove.assert_called_once_with({},[old],[],tree,raw=False)

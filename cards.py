@@ -25,14 +25,22 @@ def digest(b):
 
 def unpack(blob, outer=False):
     files = {}
+    seen = set()
     size = 0
     with tarfile.open(fileobj=io.BytesIO(blob), mode='r:' if outer else 'r:gz') as t:
         for item in t:
             path = PurePosixPath(item.name)
-            require(item.isfile() and not path.is_absolute() and '..' not in path.parts
-                    and str(path) == item.name and item.name not in files, 'Invalid member')
+            require(path.parts and not path.is_absolute() and '..' not in path.parts
+                    and str(path) == item.name and item.name not in seen, 'Invalid member')
+            seen.add(item.name)
             size += item.size
-            require(size <= LIMIT and len(files) < 4096, 'Oversized card')
+            require(size <= LIMIT and len(seen) <= 4096, 'Oversized card')
+            if item.isdir():
+                allowed = (item.name in ('assets', 'assets/amd64', 'assets/arm64') if outer
+                           else path.parts[0] in ('configs','scripts'))
+                require(allowed and item.size == 0, 'Unexpected card directory')
+                continue
+            require(item.isfile(), 'Invalid member')
             if outer:
                 require(item.name in ('model.tar.gz', 'assets/README.txt'), 'Unexpected outer member')
             else:
@@ -120,6 +128,28 @@ def store(headers):
     return repo, read, write
 
 
+class VersionConflict(PublishError):
+    """An existing immutable release has different files."""
+
+
+def reconcile_existing(existing, entry, files, read):
+    # Tar timestamps, explicit directories and compression can differ between
+    # the shell packager and the review workflow. Keep the published bytes.
+    package = entry['package']
+    stored = read(package)
+    require(stored and digest(stored)==existing['sha256'], 'Published package checksum mismatch')
+    if unpack(stored) != unpack(files[package]):
+        raise VersionConflict('Published version differs; bump the card version')
+    entry.update(sha256=digest(stored))
+    entry['size-bytes'] = len(stored)
+    files[package] = stored
+    offline = canonical(entry)
+    original = read(offline)
+    if original is not None:
+        require(unpack(original, True)['model.tar.gz']==stored, 'Inconsistent published offline package')
+        files[offline] = original
+
+
 def publish(entry, files, *, headers=None, source=None, raw=None):
     repo, read, write = store(headers)
     prior = read('index.yml')
@@ -129,6 +159,8 @@ def publish(entry, files, *, headers=None, source=None, raw=None):
     index = yaml.safe_load(prior) if prior is not None else dict(apiVersion='vos.ictrek.com/v1alpha1',kind='ModelIndex',models=[])
     require(index['kind']=='ModelIndex' and isinstance(index['models'],list),'Invalid catalog')
     matches = [m for m in index['models'] if (m['id'],m['version'])==(entry['id'],entry['version'])]
+    if source and len(matches)==1:
+        reconcile_existing(matches[0],entry,files,read)
     require(not matches or (len(matches)==1 and
             {k:v for k,v in matches[0].items() if k != 'x-github-offline'} == entry),
             'Version already published with different content')
@@ -267,7 +299,7 @@ def scan(headers, dry_run):
     blocked = {k:v['github'] for k,v in index.get('x-offline-hold',{}).items() if 'github' in v}
     stale = [k for k,v in blocked.items() if v['path'] not in tree]
     seen = set()
-    failed = pending = 0
+    failed = pending = conflicts = 0
     for path, item in tree.items():
         try:
             if dict(path=path,sha=item['sha']) in blocked.values():
@@ -283,13 +315,19 @@ def scan(headers, dry_run):
             print('Pending', path, flush=True)
             if not dry_run:
                 publish(entry, files, headers=headers, source=dict(path=path,sha=item['sha']))
+        except VersionConflict as exc:
+            # This identity is present. It must neither replace nor withdraw
+            # the published version, nor block unrelated removals.
+            conflicts += 1
+            print('::warning::'+path+' '+reason(exc))
+            record('FAILURE_FILE', f'{path} · 同版本内容冲突，请升级卡片版本')
         except Exception as exc:
             failed += 1
             print('Failed', path, reason(exc), flush=True)
             if not dry_run:
                 record('FAILURE_FILE', f'{path} · 校验或发布：{reason(exc)}')
     missing = [m for m in managed if identity(m) not in seen]
-    print('GitHub offline packages:',len(tree),'pending:',pending,'failed:',failed,'missing:',len(missing))
+    print('GitHub offline packages:',len(tree),'pending:',pending,'failed:',failed,'conflicts:',conflicts,'missing:',len(missing))
     if not dry_run and not failed:
         reconcile_missing(headers, missing, stale, tree)
     require(not failed, 'One or more offline cards failed')

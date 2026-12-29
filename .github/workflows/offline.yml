@@ -1,5 +1,7 @@
 name: Sync GitHub offline model cards
 on:
+  schedule:
+    - cron: '4-59/5 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -41,11 +43,29 @@ jobs:
           STORE_PAT: ${{ secrets.STORE_PAT }}
           MODE: ${{ inputs.dry_run && 'preview' || 'scan' }}
         run: python3 cards.py
-      - name: Report card changes to Feishu
+      - name: Check whether this batch of failures was already reported
+        id: previous
+        if: ${{ !cancelled() && vars.ALERT_ENABLED == 'true' && github.run_attempt == 1 && !inputs.dry_run && hashFiles('card-failures.txt', 'card-remove-failures.txt') != '' }}
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: card-*failures.txt
+          key: github-card-failure-${{ hashFiles('card-failures.txt', 'card-remove-failures.txt') }}
+          lookup-only: true
+
+      - name: Report model card publication results in Feishu
+        id: notify
         if: ${{ !cancelled() && vars.ALERT_ENABLED == 'true' && github.run_attempt == 1 && !inputs.dry_run }}
         env:
           MODE: cards
           ALERT_APP_ID: ${{ secrets.FEISHU_APP_ID }}
           ALERT_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
           ALERT_RECEIVER: ${{ secrets.VAI_FEISHU_CHAT_ID }}
+          REPEATED_FAILURE: ${{ steps.previous.outputs.cache-hit }}
         run: python3 notify.py
+
+      - name: Remember failures after Feishu accepts the message
+        if: ${{ !cancelled() && steps.notify.outcome == 'success' && steps.previous.outputs.cache-hit != 'true' && hashFiles('card-failures.txt', 'card-remove-failures.txt') != '' }}
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: card-*failures.txt
+          key: github-card-failure-${{ hashFiles('card-failures.txt', 'card-remove-failures.txt') }}
