@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:27da66cd9dff645e93489565057e8d5c9ceafab1b27778fcb490d24a89877c88",
+      "name": "v-office_0.1.70_pull.tar",
+      "size": 20480,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.v-office",
+  "published_at": "2026-12-15T09:34:18Z",
+  "repository": "ictrektech/v-office",
+  "tag_name": "v0.1.70",
+  "version": "0.1.70"
+}

@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:ecaba4c2b2608ce5d1ea6bcb3b5588194047baf45a3eb0b0a436185a8ffae28b",
+      "name": "video-structure_0.1.10_pull.tar",
+      "size": 10240,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.video-structure",
+  "published_at": "2026-11-28T01:59:09Z",
+  "repository": "ictrektech/video-instruction",
+  "tag_name": "v0.1.10",
+  "version": "0.1.10"
+}

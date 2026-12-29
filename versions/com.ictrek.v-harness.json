@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:12f4c6cabdc7990a9b7bde1a4f709b780db8bea88516a452ec84b0367b7ec99d",
+      "name": "ViviHarness_0.3.0-rc.1.vos.10_pull.tar",
+      "size": 92160,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.v-harness",
+  "published_at": "2026-12-24T12:00:39Z",
+  "repository": "ictrektech/v-harness",
+  "tag_name": "v0.3.0-rc.1.vos.10",
+  "version": "0.3.0-rc.1.vos.10"
+}

@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:699e12b130943620e9a077becabf029ae9b465f38c7129757b62b7a1394effad",
+      "name": "vcompress_0.1.15_pull.tar",
+      "size": 30720,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.vcompress",
+  "published_at": "2026-12-22T08:57:22Z",
+  "repository": "ictrektech/vcompress-nvidia",
+  "tag_name": "v0.1.15",
+  "version": "0.1.15"
+}

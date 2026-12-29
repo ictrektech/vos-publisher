@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:99b9b76adb9e09dae12b90b1ff281927b6bd8f9ee91c424c5f711dbf11e42887",
+      "name": "v_scheduler_0.1.49_pull.tar",
+      "size": 81920,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.v-scheduler",
+  "published_at": "2026-12-29T02:54:54Z",
+  "repository": "ictrektech/V-Scheduler",
+  "tag_name": "v0.1.49",
+  "version": "0.1.49"
+}

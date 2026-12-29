@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:2da0cd2385c5ec230c393ae18e90222c876ab7aeb44918e27e788a5c3aca5a17",
+      "name": "v_lens_0.1.34_pull.tar",
+      "size": 30720,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.v-lens",
+  "published_at": "2026-12-28T09:10:36Z",
+  "repository": "ictrektech/V-Lens",
+  "tag_name": "v0.1.34",
+  "version": "0.1.34"
+}

@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:febbb3399657523669246cc1125ec3b28aff4762e5c4ab05be5d3dee7fa44618",
+      "name": "pgv_0.0.66_pull.tar",
+      "size": 40960,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.pgv",
+  "published_at": "2026-12-14T00:30:00Z",
+  "repository": "ictrektech/pgv",
+  "tag_name": "v0.0.66",
+  "version": "0.0.66"
+}

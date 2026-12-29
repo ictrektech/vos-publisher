@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:b616f8d705052c3cb9cdd8cce1a8070a69e130665a9d92ca1f879ee32d03b381",
+      "name": "motrix-next_0.0.32_pull.tar",
+      "size": 61440,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.motrix-next",
+  "published_at": "2026-12-15T02:12:15Z",
+  "repository": "ictrektech/motrix-next",
+  "tag_name": "v0.0.32",
+  "version": "0.0.32"
+}

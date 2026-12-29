@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:9285257a7b1284cea1c1b6460f5bfebf2e9e19274db21b4b6d3a41992ed1932d",
+      "name": "v-knock_0.1.38-vos.2_pull.tar",
+      "size": 256000,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.v-knock",
+  "published_at": "2026-12-15T02:54:20Z",
+  "repository": "ictrektech/v-knock",
+  "tag_name": "v0.1.38-vos.2",
+  "version": "0.1.38-vos.2"
+}

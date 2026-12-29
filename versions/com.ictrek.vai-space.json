@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:2186bbdec454c998fc3b3a6d8f28061ff26735c4b6d6e2aec69e0201d2211a6d",
+      "name": "vai-space_0.3.8_pull.tar",
+      "size": 1105920,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.vai-space",
+  "published_at": "2026-12-25T10:03:30Z",
+  "repository": "ictrektech/vai-space",
+  "tag_name": "v0.3.8",
+  "version": "0.3.8"
+}

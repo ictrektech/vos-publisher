@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:117678f70356e0a595b1deddc12ef70a8831f88c3abb254cc2912a7c3ccbf31a",
+      "name": "v_sub_0.0.20_pull.tar",
+      "size": 225280,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.v-sub",
+  "published_at": "2026-12-15T02:12:51Z",
+  "repository": "ictrektech/V-Sub",
+  "tag_name": "v0.0.20",
+  "version": "0.0.20"
+}

@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:129360143eeb05ee0ce978e7ca83f1e793788eee38becef8f2203b52d7ef782c",
+      "name": "comfyui_0.45.0-vos.21_pull.tar",
+      "size": 40960,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.comfyui",
+  "published_at": "2026-12-21T00:33:04Z",
+  "repository": "ictrektech/ComfyUI",
+  "tag_name": "v0.45.0-vos.21",
+  "version": "0.45.0-vos.21"
+}

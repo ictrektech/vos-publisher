@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:0aab546282abe97724d69aed8b3cfaa22633f9c1e08281deb6475ed81ccc8b18",
+      "name": "v-cine_0.1.52_pull.tar",
+      "size": 20480,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.v-cine",
+  "published_at": "2026-10-30T08:57:50Z",
+  "repository": "ictrektech/V-Cine",
+  "tag_name": "v0.1.52",
+  "version": "0.1.52"
+}

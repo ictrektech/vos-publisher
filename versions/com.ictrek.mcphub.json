@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:ba68637396f14367024727e21ab23622da987b5c72b16cd7ae006a66ed7a464e",
+      "name": "mcphub_1.2.8_pull.tar",
+      "size": 30720,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.mcphub",
+  "published_at": "2026-12-15T09:29:41Z",
+  "repository": "ictrektech/mcphub",
+  "tag_name": "v1.2.8",
+  "version": "1.2.8"
+}

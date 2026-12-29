@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:0f03f8dd0133b6eb925963b2ddfa5ae2f75f631f4ebebb75f9b9db569e0f9f30",
+      "name": "hybrag_0.1.99_pull.tar",
+      "size": 112640,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.hybrag",
+  "published_at": "2026-12-25T03:21:05Z",
+  "repository": "ictrektech/WeKnora",
+  "tag_name": "v0.1.99",
+  "version": "0.1.99"
+}

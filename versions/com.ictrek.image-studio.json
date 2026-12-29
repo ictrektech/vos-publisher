@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:1dea04c7494a198ad85172217d85ba2b4083fb8abddfb14231d6bbba21945e3e",
+      "name": "image_studio_0.0.97_pull.tar",
+      "size": 122880,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.image-studio",
+  "published_at": "2026-12-29T00:40:50Z",
+  "repository": "ictrektech/image-studio",
+  "tag_name": "v0.0.97",
+  "version": "0.0.97"
+}

@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:3403d422f0fcedebd41ca96479eefe39f714d592abc57115c5aab6d4c43be05b",
+      "name": "photocraft_0.10.0-vos.7_pull.tar",
+      "size": 102400,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.photocraft",
+  "published_at": "2026-11-28T01:45:25Z",
+  "repository": "ictrektech/photocraft",
+  "tag_name": "v0.10.0-vos.7",
+  "version": "0.10.0-vos.7"
+}

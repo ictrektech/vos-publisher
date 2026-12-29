@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:dc8580b7d0c69909fd8af2ea053456f067bc43fc94d967f2af0d687ed3fd28a5",
+      "name": "openchamber_2.12.1-vos.13_pull.tar",
+      "size": 61440,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.openchamber",
+  "published_at": "2026-12-28T08:03:47Z",
+  "repository": "ictrektech/ViviChamber",
+  "tag_name": "v2.12.1-vos.13",
+  "version": "2.12.1-vos.13"
+}

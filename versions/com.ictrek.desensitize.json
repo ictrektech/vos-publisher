@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:b60bb719cf29f5af5167395adea81dbc790e1954e62ffb83de77271a311bf30b",
+      "name": "desensitize_0.0.57_pull.tar",
+      "size": 30720,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.desensitize",
+  "published_at": "2026-12-15T02:12:42Z",
+  "repository": "ictrektech/desensitize",
+  "tag_name": "v0.0.57",
+  "version": "0.0.57"
+}

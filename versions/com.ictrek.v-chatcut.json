@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:34d8c17283a65249989fa1227a1c734073f999d6100a3082642c215e9c3e8aa4",
+      "name": "v_chatcut_0.0.36_pull.tar",
+      "size": 51200,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.v-chatcut",
+  "published_at": "2026-12-15T02:13:03Z",
+  "repository": "ictrektech/V-ChatCut",
+  "tag_name": "v0.0.36",
+  "version": "0.0.36"
+}

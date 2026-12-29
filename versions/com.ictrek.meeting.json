@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:d3435317bddb859560aa71e2bf62a7f2bb1b4cdbb155907cd74178fda4a482aa",
+      "name": "meeting_0.2.13_pull.tar",
+      "size": 81920,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.meeting",
+  "published_at": "2026-12-15T04:04:05Z",
+  "repository": "ictrektech/meeting",
+  "tag_name": "v0.2.13",
+  "version": "0.2.13"
+}

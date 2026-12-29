@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:49820a3fbcad87503fa596b4e733a47177786ebe171c73b1fcb1843dd3433e6e",
+      "name": "v_yue2_0.0.9_pull.tar",
+      "size": 40960,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.v-yue2",
+  "published_at": "2026-12-15T02:12:13Z",
+  "repository": "ictrektech/v-YuE2",
+  "tag_name": "v0.0.9",
+  "version": "0.0.9"
+}
