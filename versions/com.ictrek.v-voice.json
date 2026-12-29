@@ -1,16 +1,16 @@
 {
   "assets": [
     {
-      "digest": "sha256:c035077aec4acf6fc93b4c0834b749ae7b0b71cf05ad761ceec352b8c8956a43",
-      "name": "v_voice_0.0.55_pull.tar",
+      "digest": "sha256:90f7f6c6766ded4e5abf330d59103d988a6b9b351b4cbe67e6b5c1f46e20e648",
+      "name": "v_voice_0.0.56_pull.tar",
       "size": 143360,
       "state": "uploaded"
     }
   ],
   "channel": "stable",
   "id": "com.ictrek.v-voice",
-  "published_at": "2026-12-18T06:33:33Z",
+  "published_at": "2026-12-29T06:31:56Z",
   "repository": "ictrektech/V-yovoice",
-  "tag_name": "v0.0.55",
-  "version": "0.0.55"
+  "tag_name": "v0.0.56",
+  "version": "0.0.56"
 }
