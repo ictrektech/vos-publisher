@@ -43,7 +43,9 @@ Card uploads stream a fixed-length request body with a 90-second timeout per soc
 The public [catalog branch](https://github.com/ictrektech/vos-publisher/tree/catalog/versions)
 contains only release metadata under `versions/<app-id>.json`. After stable download
 verification, deliver, publish and verify update the current GitHub latest release.
-Older retries cannot replace it. The daily store-audit reconciles all registered
-apps when SCAN_ENABLED is true. Run store-audit manually to bootstrap or repair.
+Older retries cannot replace it. The daily catalog-sync reconciles all registered
+apps when SCAN_ENABLED is true. Run catalog-sync manually to bootstrap or repair.
 Failed verifications retain the last verified entry and fail the audit.
 Writes use this repository's workflow token and a non-forced ref update.
+
+Catalog sync preserves the actual rolling channel of legacy packages. Dependency builds require stable. Only catalog-sync accepts rolling records. Store-audit and delivery still require stable.

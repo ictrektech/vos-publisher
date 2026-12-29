@@ -8,7 +8,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [check, deliver, writer-check, verify, renew, publish, audit, store-audit, scan, retire, alert-check, alert-test]
+        options: [check, deliver, writer-check, verify, renew, publish, audit, store-audit, catalog-sync, scan, retire, alert-check, alert-test]
         required: true
       confirm_retire:
         description: Only after v-octop device acceptance, confirm legacy ID for retire
@@ -93,7 +93,7 @@ jobs:
         if: startsWith(inputs.mode, 'alert-') == false && inputs.mode != 'check' && inputs.mode != 'audit' && inputs.mode != 'writer-check'
         env:
           CATALOG_TOKEN: ${{ github.token }}
-          MODE: ${{ inputs.mode || (github.event.schedule == '23 3 * * *' && 'store-audit') || (github.event.schedule == '9,39 * * * *' && 'scan') || 'renew' }}
+          MODE: ${{ inputs.mode || (github.event.schedule == '23 3 * * *' && 'catalog-sync') || (github.event.schedule == '9,39 * * * *' && 'scan') || 'renew' }}
           DISCOVER: ${{ steps.reader.outcome == 'success' }}
           SOURCE_READER: ${{ steps.reader.outputs.token }}
           SOURCE: ${{ inputs.source }}

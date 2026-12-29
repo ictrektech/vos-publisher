@@ -175,11 +175,14 @@ def valid_version(repo, version, actual, filename):
         and filename.endswith(('_'+actual+'.tar','_'+actual+'_pull.tar')))
 
 
-def verify(item, app, version, inner):
+def verify(item, app, version, inner, *, catalog_sync=False):
     detail = data(call('GET', origin() + APPS + '/' + app + '/' + version, headers=auth(item)))
     require(detail['id'] == app, 'Unexpected store app ID')
     matches = [x for x in detail['releases'] if x['version'] == version]
-    if not any(x['channel'] == 'stable' for x in matches):
+    channel = 'stable'
+    if catalog_sync and {x['channel'] for x in matches} == {'rolling'}:
+        channel = 'rolling'
+    if not any(x['channel'] == channel for x in matches):
         channels = {x.get('channel') for x in matches}
         print('Exact version records', app, len(matches), 'of', len(detail['releases']),
               'channels', sorted(c for c in channels if isinstance(c, str)
@@ -187,7 +190,8 @@ def verify(item, app, version, inner):
         require(False, 'Stable release missing')
     download = call('GET', origin() + f'/repository/apps-prod/apps/{app}/{version}/app.tar.gz')
     require(download.content == inner, 'Downloaded package mismatch')
-    print('Verified stable release and downloaded bytes', app, version)
+    print('Verified', channel, 'release and downloaded bytes', app, version)
+    return channel
 
 
 def requested(repo, rel):
@@ -336,7 +340,7 @@ def run(mode, repo, version, item=None, expected=None, context=None):
                 failed.append(name)
         require(not failed, 'Check failed sources: '+','.join(failed))
         return
-    if mode == 'store-audit':
+    if mode in ('store-audit', 'catalog-sync'):
         records = {}
         item = credential()
         failed = []
@@ -348,8 +352,10 @@ def run(mode, repo, version, item=None, expected=None, context=None):
                 print('Checking latest', name, tag, flush=True)
                 asset, = [a for a in rel['assets'] if a['name'].endswith('.tar')]
                 _, inner, actual = package(name, tag, asset['digest'])
-                verify(item, CATALOG[name], actual, inner)
-                records[CATALOG[name]] = catalog.record(CATALOG[name], name, rel, actual)
+                channel = verify(item, CATALOG[name], actual, inner, catalog_sync=mode == 'catalog-sync')
+                row = catalog.record(CATALOG[name], name, rel, actual)
+                row['channel'] = channel
+                records[CATALOG[name]] = row
             except Exception as exc:
                 print('Store check failed', name, reason(exc), flush=True)
                 failed.append(name)
