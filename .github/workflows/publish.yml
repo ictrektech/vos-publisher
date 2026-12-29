@@ -2,6 +2,7 @@ name: VOS publisher
 on:
   schedule:
     - cron: '17 1 * * *'
+    - cron: '23 3 * * *'
     - cron: '9,39 * * * *'
   workflow_dispatch:
     inputs:
@@ -20,13 +21,13 @@ on:
         type: string
         default: '0.1.18'
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: vos-appstore
   queue: max
 jobs:
   publisher:
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || (github.event.schedule == '17 1 * * *' && vars.RENEW_ENABLED == 'true') || (github.event.schedule == '9,39 * * * *' && vars.SCAN_ENABLED == 'true'))
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || (github.event.schedule == '17 1 * * *' && vars.RENEW_ENABLED == 'true') || ((github.event.schedule == '9,39 * * * *' || github.event.schedule == '23 3 * * *') && vars.SCAN_ENABLED == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: vos-appstore
@@ -91,7 +92,8 @@ jobs:
         id: publish
         if: startsWith(inputs.mode, 'alert-') == false && inputs.mode != 'check' && inputs.mode != 'audit' && inputs.mode != 'writer-check'
         env:
-          MODE: ${{ inputs.mode || (github.event.schedule == '9,39 * * * *' && 'scan') || 'renew' }}
+          CATALOG_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode || (github.event.schedule == '23 3 * * *' && 'store-audit') || (github.event.schedule == '9,39 * * * *' && 'scan') || 'renew' }}
           DISCOVER: ${{ steps.reader.outcome == 'success' }}
           SOURCE_READER: ${{ steps.reader.outputs.token }}
           SOURCE: ${{ inputs.source }}

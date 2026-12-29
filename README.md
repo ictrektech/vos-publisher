@@ -37,3 +37,13 @@ Card and application publication share the vos-appstore queue and PAT preflight 
 For a new empty repository only, select initialize in Check the target. It creates index.yml and verifies its anonymous download. Leave initialize unchecked for read-only inspection.
 
 Card uploads stream a fixed-length request body with a 90-second timeout per socket write and a 30-minute job limit. After a timeout or connection loss, the publisher reads the object before retrying. Matching bytes are reused and unexpected changes stop publication.
+
+### Verified dependency catalog
+
+The public [catalog branch](https://github.com/ictrektech/vos-publisher/tree/catalog/versions)
+contains only release metadata under `versions/<app-id>.json`. After stable download
+verification, deliver, publish and verify update the current GitHub latest release.
+Older retries cannot replace it. The daily store-audit reconciles all registered
+apps when SCAN_ENABLED is true. Run store-audit manually to bootstrap or repair.
+Failed verifications retain the last verified entry and fail the audit.
+Writes use this repository's workflow token and a non-forced ref update.

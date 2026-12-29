@@ -1,4 +1,5 @@
 """Trusted release metadata only. Never execute code from source repositories."""
+import catalog
 import datetime as dt
 import hashlib
 import io
@@ -244,6 +245,20 @@ def pending(repo, item, context):
             print('Already stable', repo, version)
 
 
+def update_catalog(repo, tag, actual, digest):
+    if not os.environ.get('CATALOG_TOKEN'):
+        return
+    latest = call('GET', f'https://api.github.com/repos/ictrektech/{repo}/releases/latest',
+                  headers=github()).json()
+    if latest['tag_name'] != 'v' + tag:
+        print('Historical verification, leaving catalog unchanged', repo, tag)
+        return
+    app = CATALOG[repo]
+    row = catalog.record(app, repo, latest, actual)
+    require(row['assets'][0]['digest'] == digest, 'Latest package changed during verification')
+    catalog.publish({app: row})
+
+
 def deliver(repo, version, context):
     """Handle one bot request. Never infer absence from a failed lookup."""
     require(repo in CATALOG, 'Unregistered source')
@@ -281,6 +296,8 @@ def deliver(repo, version, context):
             time.sleep(STORE_BACKOFF[attempt])
     context.update(stage='核对 stable 记录和回下载内容')
     verify(item, app, actual, inner)
+    context.update(stage='更新公开版本目录')
+    update_catalog(repo, version, actual, ticket[1])
     if attempted and context.get('notify'):
         record_success(repo, actual)
 
@@ -320,6 +337,7 @@ def run(mode, repo, version, item=None, expected=None, context=None):
         require(not failed, 'Check failed sources: '+','.join(failed))
         return
     if mode == 'store-audit':
+        records = {}
         item = credential()
         failed = []
         for name in CATALOG:
@@ -328,11 +346,15 @@ def run(mode, repo, version, item=None, expected=None, context=None):
                            headers=github()).json()
                 tag = rel['tag_name'][1:]
                 print('Checking latest', name, tag, flush=True)
-                _, inner, actual = package(name, tag)
+                asset, = [a for a in rel['assets'] if a['name'].endswith('.tar')]
+                _, inner, actual = package(name, tag, asset['digest'])
                 verify(item, CATALOG[name], actual, inner)
+                records[CATALOG[name]] = catalog.record(CATALOG[name], name, rel, actual)
             except Exception as exc:
                 print('Store check failed', name, reason(exc), flush=True)
                 failed.append(name)
+        if os.environ.get('CATALOG_TOKEN'):
+            catalog.publish(records)
         require(not failed, 'Unverified releases: '+','.join(failed))
         return
     if mode == 'audit':
@@ -356,6 +378,7 @@ def run(mode, repo, version, item=None, expected=None, context=None):
                 and os.environ.get('GITHUB_EVENT_NAME') == 'workflow_dispatch',
                 'Manual confirmation and v-octop acceptance required')
     context.update(stage='校验 GitHub 安装包', version=version)
+    tag = version
     body, inner, version = package(repo, version, expected)
     if mode == 'check':
         return
@@ -367,6 +390,8 @@ def run(mode, repo, version, item=None, expected=None, context=None):
         upload(item, app, version, body)
     context.update(stage='核对 stable 记录和回下载内容')
     verify(item, app, version, inner)
+    if mode in ('verify', 'publish'):
+        update_catalog(repo, tag, version, 'sha256:' + hashlib.sha256(body).hexdigest())
     if mode == 'publish' and context.get('notify'):
         record_success(repo, version)
     if mode == 'retire':
