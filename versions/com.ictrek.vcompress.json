@@ -1,16 +1,16 @@
 {
   "assets": [
     {
-      "digest": "sha256:7b26b975cfd94232eedb7f5a3b10bceb5e556e09d5ec9e7299a0f7828f2883d0",
-      "name": "vcompress_0.1.16_pull.tar",
+      "digest": "sha256:596577958da742cd9100af81098fb740a2df81b1e5df53c0387b6ae0b243cc8f",
+      "name": "vcompress_0.1.17_pull.tar",
       "size": 30720,
       "state": "uploaded"
     }
   ],
   "channel": "stable",
   "id": "com.ictrek.vcompress",
-  "published_at": "2026-12-29T09:26:40Z",
+  "published_at": "2026-12-29T09:53:32Z",
   "repository": "ictrektech/vcompress-nvidia",
-  "tag_name": "v0.1.16",
-  "version": "0.1.16"
+  "tag_name": "v0.1.17",
+  "version": "0.1.17"
 }
