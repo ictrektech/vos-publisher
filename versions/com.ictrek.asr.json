@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:7a9beda9491d416e0ec8bc2ab60c633d45888c7812aa90c59c19e5f95f1ada2e",
+      "name": "asr_2.1.10-20261215.15.5f7db5f_pull.tar",
+      "size": 30720,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "rolling",
+  "id": "com.ictrek.asr",
+  "published_at": "2026-12-15T03:27:07Z",
+  "repository": "ictrektech/SenseVoiceApi",
+  "tag_name": "v2.1.10",
+  "version": "2.1.10"
+}

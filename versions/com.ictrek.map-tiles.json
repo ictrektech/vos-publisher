@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:cf57c14e695d1bb4f5e1801317f53f95b759042b9286a41a548607228c593592",
+      "name": "map_tiles_0.1.3-20261127.4.9395aab_pull.tar",
+      "size": 20480,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "rolling",
+  "id": "com.ictrek.map-tiles",
+  "published_at": "2026-11-27T10:25:37Z",
+  "repository": "ictrektech/map-tiles",
+  "tag_name": "v0.1.3",
+  "version": "0.1.3-20261127.4.9395aab"
+}

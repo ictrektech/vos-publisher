@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:6a882ed1602cd0a942da549cf850da19caf4fc5f0aa9dc36e5b6d99949225a96",
+      "name": "gitea_29.0.0-dev.vos.8_pull.tar",
+      "size": 30720,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "rolling",
+  "id": "com.ictrek.gitea",
+  "published_at": "2026-11-05T04:13:45Z",
+  "repository": "ictrektech/gitea",
+  "tag_name": "v29.0.0-dev.vos.8",
+  "version": "29.0.0-dev.vos.8"
+}

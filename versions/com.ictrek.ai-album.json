@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:5979db11c292fd12966a39ac6fbd4b0f1229649f3391437bb81190052740218b",
+      "name": "ai-album_2.9.7-20261203.11.0bb19fb36.tar",
+      "size": 40960,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "rolling",
+  "id": "com.ictrek.ai-album",
+  "published_at": "2026-12-03T11:32:47Z",
+  "repository": "ictrektech/immich",
+  "tag_name": "v2.9.7",
+  "version": "2.9.7-20261203.11.0bb19fb36"
+}

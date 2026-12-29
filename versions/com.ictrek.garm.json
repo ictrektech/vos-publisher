@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:61768fed331c1be95bf72a22d6639ded08eaf10b2c7379a97298410bf814e7a6",
+      "name": "garm_0.2.1-20261129.1.0140dd21_pull.tar",
+      "size": 10240,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "rolling",
+  "id": "com.ictrek.garm",
+  "published_at": "2026-11-29T10:43:26Z",
+  "repository": "ictrektech/garm",
+  "tag_name": "v0.2.1-20261129.1.0140dd21",
+  "version": "0.2.1-20261129.1.0140dd21"
+}
