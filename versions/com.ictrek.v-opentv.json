@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:1b1f2fe10af0c59346dea420a87cdfe0990e714c7903f3a5eb4d6a67a013d666",
+      "name": "v_opentv_0.2.0_pull.tar",
+      "size": 92160,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.v-opentv",
+  "published_at": "2026-12-29T04:20:40Z",
+  "repository": "ictrektech/V-OpenTV",
+  "tag_name": "v0.2.0",
+  "version": "0.2.0"
+}
