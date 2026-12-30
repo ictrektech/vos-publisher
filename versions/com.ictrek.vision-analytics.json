@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:22daea9514711447788bf03990fbd96561c2a83de7e7c080049c984fb92f7488",
+      "name": "vision-analytics_0.3.0-20261230.12.472cd38_pull.tar",
+      "size": 81920,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.vision-analytics",
+  "published_at": "2026-12-30T06:06:10Z",
+  "repository": "ictrektech/V-Vision-Analytics",
+  "tag_name": "v0.3.0",
+  "version": "0.3.0"
+}
