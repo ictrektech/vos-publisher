@@ -1,16 +1,16 @@
 {
   "assets": [
     {
-      "digest": "sha256:dd3b5f2c6e2432113ab6894bdc72106576f9496c82c9e5f5c8e8a58eab25e1bb",
-      "name": "image_studio_0.0.99_pull.tar",
+      "digest": "sha256:bb95b0b0b5e77dd954610db94571ddac5f5726db954910f9eec4519977063919",
+      "name": "image_studio_0.0.100_pull.tar",
       "size": 122880,
       "state": "uploaded"
     }
   ],
   "channel": "stable",
   "id": "com.ictrek.image-studio",
-  "published_at": "2026-12-30T01:15:05Z",
+  "published_at": "2026-12-30T09:26:21Z",
   "repository": "ictrektech/image-studio",
-  "tag_name": "v0.0.99",
-  "version": "0.0.99"
+  "tag_name": "v0.0.100",
+  "version": "0.0.100"
 }
