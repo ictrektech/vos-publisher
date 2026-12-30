@@ -1,16 +1,16 @@
 {
   "assets": [
     {
-      "digest": "sha256:e2983c525f0ebdf1e4b7aa541a6368e3c1e76ba2c83428809ee6f1c230dd17aa",
-      "name": "ViviHarness_0.4.0-rc.1.vos.4_pull.tar",
+      "digest": "sha256:1ed5db43fa280ee9cf68ea0ca1ef9c9ca2625f1f06ab1864edb96b719a774b09",
+      "name": "ViviHarness_0.4.0-rc.1.vos.5_pull.tar",
       "size": 92160,
       "state": "uploaded"
     }
   ],
   "channel": "stable",
   "id": "com.ictrek.v-harness",
-  "published_at": "2026-12-30T07:43:21Z",
+  "published_at": "2026-12-30T08:42:24Z",
   "repository": "ictrektech/v-harness",
-  "tag_name": "v0.4.0-rc.1.vos.4",
-  "version": "0.4.0-rc.1.vos.4"
+  "tag_name": "v0.4.0-rc.1.vos.5",
+  "version": "0.4.0-rc.1.vos.5"
 }
