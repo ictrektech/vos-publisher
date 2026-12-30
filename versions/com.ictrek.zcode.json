@@ -1,16 +1,16 @@
 {
   "assets": [
     {
-      "digest": "sha256:bc5add90eee3aa958ff76c97dad62614e8882b4bbcc873550bc3682f91914786",
-      "name": "zcode_4.2.0-vos.48_pull.tar",
+      "digest": "sha256:012cb4a4610a7375a60a1404ed211fb3f9a0a57db927363ba183dec5a55a66b0",
+      "name": "zcode_4.2.0-vos.49_pull.tar",
       "size": 61440,
       "state": "uploaded"
     }
   ],
   "channel": "stable",
   "id": "com.ictrek.zcode",
-  "published_at": "2026-12-28T07:51:05Z",
+  "published_at": "2026-12-30T04:15:22Z",
   "repository": "ictrektech/ViviCode",
-  "tag_name": "v4.2.0-vos.48",
-  "version": "4.2.0-vos.48"
+  "tag_name": "v4.2.0-vos.49",
+  "version": "4.2.0-vos.49"
 }
