@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:52485320f71f83b0088969ea5472b842415928692fcffc1a5c816f9c9a48d441",
+      "name": "vivibot_0.1.2_pull.tar",
+      "size": 51200,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.vivibot",
+  "published_at": "2026-12-30T04:03:16Z",
+  "repository": "ictrektech/ViviBot",
+  "tag_name": "v0.1.2",
+  "version": "0.1.2"
+}
