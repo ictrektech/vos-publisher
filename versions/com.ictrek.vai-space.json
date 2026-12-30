@@ -1,16 +1,16 @@
 {
   "assets": [
     {
-      "digest": "sha256:3f6faa55a06c85537d9c6ca69b2034988fc6aa4c75228ddc8995a13924ba7362",
-      "name": "vai-space_0.3.11_pull.tar",
-      "size": 1146880,
+      "digest": "sha256:159fce96bc3b910738c04e90695ef60f80c0d41abd38785b50962c18591719fb",
+      "name": "vai-space_0.3.12_pull.tar",
+      "size": 2406400,
       "state": "uploaded"
     }
   ],
   "channel": "stable",
   "id": "com.ictrek.vai-space",
-  "published_at": "2026-12-30T06:51:04Z",
+  "published_at": "2026-12-30T08:11:50Z",
   "repository": "ictrektech/vai-space",
-  "tag_name": "v0.3.11",
-  "version": "0.3.11"
+  "tag_name": "v0.3.12",
+  "version": "0.3.12"
 }
