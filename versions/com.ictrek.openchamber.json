@@ -1,16 +1,16 @@
 {
   "assets": [
     {
-      "digest": "sha256:5da8ab62308eb2025dc538eee26a955f0d1d9aa5614747c12b75a65b9b5e13e2",
-      "name": "openchamber_2.12.1-vos.25_pull.tar",
+      "digest": "sha256:1eb24871e1ee74e25218d504f44415c48d5a81b7d72b4b616ce565b6431d4adc",
+      "name": "openchamber_2.12.1-vos.26_pull.tar",
       "size": 61440,
       "state": "uploaded"
     }
   ],
   "channel": "stable",
   "id": "com.ictrek.openchamber",
-  "published_at": "2026-12-31T05:01:57Z",
+  "published_at": "2026-12-31T07:09:00Z",
   "repository": "ictrektech/ViviChamber",
-  "tag_name": "v2.12.1-vos.25",
-  "version": "2.12.1-vos.25"
+  "tag_name": "v2.12.1-vos.26",
+  "version": "2.12.1-vos.26"
 }
