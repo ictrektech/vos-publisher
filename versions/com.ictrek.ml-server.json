@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "digest": "sha256:07f367bf97b612efc673546f9930f902f63cfd092223e93ac1d6215134bc49fb",
+      "name": "ml-server_1.6.8-20261231.11.80b6d93_pull.tar",
+      "size": 40960,
+      "state": "uploaded"
+    }
+  ],
+  "channel": "stable",
+  "id": "com.ictrek.ml-server",
+  "published_at": "2026-12-31T03:19:34Z",
+  "repository": "ictrektech/album-machine-learning",
+  "tag_name": "v1.6.8",
+  "version": "1.6.8"
+}
