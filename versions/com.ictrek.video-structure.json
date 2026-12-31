@@ -1,16 +1,16 @@
 {
   "assets": [
     {
-      "digest": "sha256:6e71686350900e537a043365b04536eae54a5906f859310bc09ac7e42d601e40",
-      "name": "video-structure_0.1.11_pull.tar",
+      "digest": "sha256:68d361b3a2412d473cd9b0be1d1804d96dc4c24dbd841b3c1a8dfeaa218d9845",
+      "name": "video-structure_0.1.12_pull.tar",
       "size": 10240,
       "state": "uploaded"
     }
   ],
   "channel": "stable",
   "id": "com.ictrek.video-structure",
-  "published_at": "2026-12-31T02:38:18Z",
+  "published_at": "2026-12-31T03:11:49Z",
   "repository": "ictrektech/video-instruction",
-  "tag_name": "v0.1.11",
-  "version": "0.1.11"
+  "tag_name": "v0.1.12",
+  "version": "0.1.12"
 }
