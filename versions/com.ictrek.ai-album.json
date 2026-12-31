@@ -1,16 +1,16 @@
 {
   "assets": [
     {
-      "digest": "sha256:5979db11c292fd12966a39ac6fbd4b0f1229649f3391437bb81190052740218b",
-      "name": "ai-album_2.9.7-20261203.11.0bb19fb36.tar",
+      "digest": "sha256:2aeb9fe0bedc652c721ca9392a09e290e6e2f8a80400965ca5783cbdc62df1b6",
+      "name": "ai-album_2.9.8-20261231.50.3ca2ea7737.tar",
       "size": 40960,
       "state": "uploaded"
     }
   ],
-  "channel": "rolling",
+  "channel": "stable",
   "id": "com.ictrek.ai-album",
-  "published_at": "2026-12-03T11:32:47Z",
+  "published_at": "2026-12-31T09:16:01Z",
   "repository": "ictrektech/immich",
-  "tag_name": "v2.9.7",
-  "version": "2.9.7-20261203.11.0bb19fb36"
+  "tag_name": "v2.9.8",
+  "version": "2.9.8-20261231.50.3ca2ea7737"
 }
