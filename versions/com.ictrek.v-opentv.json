@@ -1,16 +1,16 @@
 {
   "assets": [
     {
-      "digest": "sha256:61c5b413cc7e4bdc68a5347c117ac47adba57f4f4ef307385c71d78a6e8f5cc0",
-      "name": "v_opentv_0.2.2_pull.tar",
+      "digest": "sha256:a140e9d1f1938922144112583940daeead0f18b6f1d809649cf6d97065661daf",
+      "name": "v_opentv_0.2.3_pull.tar",
       "size": 102400,
       "state": "uploaded"
     }
   ],
   "channel": "stable",
   "id": "com.ictrek.v-opentv",
-  "published_at": "2026-12-31T03:22:09Z",
+  "published_at": "2026-12-31T07:31:49Z",
   "repository": "ictrektech/V-OpenTV",
-  "tag_name": "v0.2.2",
-  "version": "0.2.2"
+  "tag_name": "v0.2.3",
+  "version": "0.2.3"
 }
