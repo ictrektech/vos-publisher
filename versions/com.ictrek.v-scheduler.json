@@ -1,16 +1,16 @@
 {
   "assets": [
     {
-      "digest": "sha256:fe0a8b30b7d7647a1674d4faf75ff2296847e63cb71f165e4f9f3849d4c15937",
-      "name": "v_scheduler_0.1.52_pull.tar",
+      "digest": "sha256:2acf52a1bf38a9616b8c0b6d91499aef0507343dbdd887c403cc772abe87a76e",
+      "name": "v_scheduler_0.1.53_pull.tar",
       "size": 81920,
       "state": "uploaded"
     }
   ],
   "channel": "stable",
   "id": "com.ictrek.v-scheduler",
-  "published_at": "2026-12-30T10:09:07Z",
+  "published_at": "2026-12-31T03:19:33Z",
   "repository": "ictrektech/V-Scheduler",
-  "tag_name": "v0.1.52",
-  "version": "0.1.52"
+  "tag_name": "v0.1.53",
+  "version": "0.1.53"
 }
