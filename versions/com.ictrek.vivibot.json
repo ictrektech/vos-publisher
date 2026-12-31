@@ -1,16 +1,16 @@
 {
   "assets": [
     {
-      "digest": "sha256:ffa83e0fba726a528abfcfbe478d5fa4e7690be238a43ae51918639bf5636cc3",
-      "name": "vivibot_0.1.14_pull.tar",
+      "digest": "sha256:b703b81b394364bbd9f7833f562497338ff94dd22c35ea2d12415c3ac461304b",
+      "name": "vivibot_0.1.15_pull.tar",
       "size": 51200,
       "state": "uploaded"
     }
   ],
   "channel": "stable",
   "id": "com.ictrek.vivibot",
-  "published_at": "2026-12-31T06:44:24Z",
+  "published_at": "2026-12-31T12:07:37Z",
   "repository": "ictrektech/ViviBot",
-  "tag_name": "v0.1.14",
-  "version": "0.1.14"
+  "tag_name": "v0.1.15",
+  "version": "0.1.15"
 }
