@@ -1,16 +1,16 @@
 {
   "assets": [
     {
-      "digest": "sha256:22daea9514711447788bf03990fbd96561c2a83de7e7c080049c984fb92f7488",
-      "name": "vision-analytics_0.3.0-20261230.12.472cd38_pull.tar",
+      "digest": "sha256:2e8dee94d61c5a4342ac9e79ad1783451cb73f2a036314dade17924341817274",
+      "name": "vision-analytics_0.3.1-20261231.13.f922939_pull.tar",
       "size": 81920,
       "state": "uploaded"
     }
   ],
   "channel": "stable",
   "id": "com.ictrek.vision-analytics",
-  "published_at": "2026-12-30T06:06:10Z",
+  "published_at": "2026-12-31T05:36:16Z",
   "repository": "ictrektech/V-Vision-Analytics",
-  "tag_name": "v0.3.0",
-  "version": "0.3.0"
+  "tag_name": "v0.3.1",
+  "version": "0.3.1"
 }
